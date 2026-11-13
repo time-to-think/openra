@@ -11,6 +11,14 @@ Player:
 	ModularBot@NavalAI:
 		Name: bot-naval-ai.name
 		Type: naval
+	ModularBot@LlmAI:
+		Name: bot-llm-ai.name
+		Type: llm
+	GrantConditionOnBotOwner@llm:
+		Condition: enable-llm-ai
+		Bots: llm
+	LlmBotModule:
+		RequiresCondition: enable-llm-ai
 	GrantConditionOnBotOwner@rush:
 		Condition: enable-rush-ai
 		Bots: rush

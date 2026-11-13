@@ -1,0 +1,87 @@
+# Running the live OpenRA arena
+
+This scenario uses the real Red Alert simulation and unmodified Desert Rats terrain. `Llm` is an England map player controlled by the LLM bridge; `Enemy` is the normal built-in Russia bot. Both have a construction yard, two power plants, a refinery, a barracks, a vehicle factory, one harvester, and a small army. Each starts with $10,000. The two initial refineries have their free-unit spawn disabled because their initial harvesters are explicitly placed; newly constructed refineries retain their normal behavior.
+
+Only `LlmBotModule` is enabled for `Llm`. The ordinary base builder, unit builder, squad manager, and harvester bot modules are disabled for that player. Four models make the planning decisions: Qwen3 1.7B for economy, Qwen3 4B Instruct for production, DeepSeek V4.1 Flash for combat, and GLM 5.3 for coordination. Specialists receive the same game observation and propose menu actions; the coordinator accepts a subset after resolving shared-resource conflicts. Normal unit pathfinding, automatic harvesting, combat targeting, and mechanical placement of an LLM-selected completed building remain engine/helper behavior.
+
+Candidate menus use the engine's localized `display_name` when available and retain the internal actor type as the stable action identity. Buildable items also include `placement_possible`, checked mechanically with OpenRA's normal terrain, footprint, and base-proximity rules. For buildings, this check searches only within 16 cells of the player's existing base providers; it does not establish that a structure can be placed anywhere on the map. The same search places completed buildings, and menus omit structures without a currently valid site. A site can become blocked before construction finishes, so this snapshot check is not a placement guarantee.
+
+The required human slot `Observer` starts without units and is defeated immediately. Canonical OpenRA then changes the interface to spectator mode while the bots keep playing. Fog is disabled and the map is explored for a visible demonstration. Crates are disabled. The scenario fixes the starting bases and forces, while model choices during play remain live. It tests cooperation from established bases with fog off; it does not test a normal opening from an MCV, hidden-information play, or general performance across maps. A finite run can finish with neither side victorious, so completion is not a win claim or evidence that multiple models outperform a single model.
+
+## Prerequisites and credentials
+
+Use PowerShell from the repository root. A .NET 10 SDK, Node.js, a running local Ollama service, and the local tags `qwen3:1.7b` and `qwen3:4b-instruct` must be available. The examples use a task-local SDK under `Support/dotnet`; substitute your installed `dotnet` command on another machine. Prepare the local models with `ollama pull qwen3:1.7b` and `ollama pull qwen3:4b-instruct`. `Run-Cooperation.ps1` warms up all four configured models before starting a game, unless `-SkipWarmup` is explicitly supplied.
+
+The wrapper first uses `OLLAMA_API_KEY` from its process environment. If that variable is absent, it decrypts the Windows DPAPI file `Support/llm-private/ollama-key.dpapi` in memory under the current Windows account. That file must already have been provisioned for this account. Do not put a raw key in tracked files, command arguments, logs, or this document. The wrapper restores the previous environment value on exit. This workflow does not require printing or inspecting the key. On a new Windows account, read a key with `$secureKey = Read-Host 'Ollama API key' -AsSecureString`, then set `$env:OLLAMA_API_KEY = [Net.NetworkCredential]::new('', $secureKey).Password` in the same PowerShell process before running the wrapper.
+
+Default endpoints are the local Ollama service at `http://127.0.0.1:11434` and Ollama cloud at `https://ollama.com`. `OLLAMA_LOCAL_URL` and `OLLAMA_CLOUD_URL` can override them. Model and endpoint configuration is in `config.mjs`.
+
+```powershell
+# One-time: official RA package, pinned checksum, manifest-only extraction.
+./tools/llm-live/Download-Content.ps1
+
+# Build after source changes, with no game process holding these assemblies open.
+./Support/dotnet/dotnet.exe build OpenRA.slnx -c Release --nologo -p:TargetPlatform=win-x64
+
+# Full five-minute unattended run: four models, actual game, verification, graceful close.
+$runDirectory = Join-Path $PWD ('Support/llm-live/runs/' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ'))
+./tools/llm-live/Run-Cooperation.ps1 -Seconds 300 -RunDirectory $runDirectory
+```
+
+The default run is hidden for unattended execution. To explicitly request an interactive, visible game, run `./tools/llm-live/Run-Cooperation.ps1 -Seconds 300 -ShowGame`. The game-only launcher also accepts `-ShowGame`. Always use a fresh run directory for a separate experiment. The same root holds the controller trace and the `Llm` file bridge, whose session identifier rejects stale commands. `-Interval` controls the delay between model rounds, defaulting to 12 seconds. Actual response times add to that delay. `-KeepGameOpen` leaves the game running after the coordinator stops; without it, the wrapper enables session-bound shutdown requests and uses the normal OpenRA exit lifecycle to finalize its replay. The coordinator duration starts after it receives the first live observation, and model warmup is additional time. Normal runs verify finalized evidence after closing the game. With `-KeepGameOpen`, verification is a snapshot; re-run the verifier after closing the game for final counts.
+
+## Evidence and interpretation
+
+Each run records:
+
+- `decisions.jsonl`: model identities, independent proposals, coordinator choices, and written command envelopes.
+- `Llm/evidence.jsonl`: simulation ticks, received collaboration, issued or rejected orders, and periodic observed state.
+- `Llm/state.json` and `Llm/command.json`: the latest state and command for that session.
+- `verification.json`: correlated model-to-command-to-game evidence and observed production/movement effects.
+- `game-process.json`, `game.stdout.log`, `game.stderr.log`, and controller logs: process and runtime diagnostics.
+
+Recheck a completed run without calling models or launching the game:
+
+```powershell
+node ./tools/llm-live/verify.mjs $runDirectory
+```
+
+An `order_issued` event means the bridge queued a valid order; it is not by itself proof of a completed action. Verify a subsequent production queue entry, a newly spawned owned actor, a placed building, or later position/health changes in a commanded combat unit. A model's prose can disagree with its selected ID: the recorded menu action and actual game behavior are authoritative. Units can die while models are responding, so rejected stale group orders are recorded rather than treated as successful execution.
+
+## Recorded collaboration example
+
+In `Support/llm-live/runs/live-01`, round 3 used observation tick 626. Economy proposed a harvester; production proposed rifle infantry plus a ranger; combat proposed an attack toward the enemy vehicle factory. GLM 5.3 explicitly resolved the competing Vehicle queue requests in favor of the harvester, and accepted the infantry and attack. The game issued all three orders at tick 727. The actual Vehicle and Infantry queues contained the requested items at tick 751; new rifle infantry actor 199 appeared by tick 876 and harvester actor 212 by tick 1501. Commanded light tank 195 moved from (23,20) at tick 626 to (25,21) at tick 751 and (36,31) at tick 876.
+
+That chain supports collaboration with actual game effects. It does not establish improved strategy or victory: the run also contained stale combat-group rejections after units died and an earlier model explanation that misnamed its selected unit. Use action IDs and observed effects when presenting the result.
+
+## Replay
+
+OpenRA records a real `.orarep` in `Support/Replays/ra/<version>/`. The wrapper normally closes the game gracefully before verification, allowing replay metadata to be written. Automatic runs explicitly opt in through `OPENRA_LLM_ALLOW_SHUTDOWN=1`; a `Llm/shutdown.json` request must name the current session and the exit operation. Ordinary game-only launches and `-KeepGameOpen` runs do not enable this control. The replay records game orders and simulation behavior; it does not contain model prompts. Preserve the replay alongside that run's separate evidence. Map-owned bots may be absent from lobby-player metadata even though their units and orders are in the replay.
+
+Locate the replay whose creation time matches `game-process.json`; when only one run was active, the latest replay is the expected file:
+
+```powershell
+$replay = Get-ChildItem ./Support/Replays/ra -Recurse -Filter '*.orarep' |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+./Support/dotnet/dotnet.exe ./bin/OpenRA.dll `
+    ('Engine.EngineDir=' + $PWD.Path) `
+    ('Engine.SupportDir=' + (Join-Path $PWD 'Support')) `
+    Game.Mod=ra ('Launch.Replay=' + $replay.FullName)
+```
+
+Replay playback uses recorded orders and does not activate the LLM bot. Use the same compatible engine, mod, and map files. A dedicated server alone cannot perform the live experiment: an actual OpenRA client must simulate the map.
+
+## Game-only launch
+
+For manual controller development, `Launch-Demo.ps1` starts only the game and returns its PID and log paths:
+
+```powershell
+$game = ./tools/llm-live/Launch-Demo.ps1 -BridgeDirectory ./Support/llm-live/manual-bridge
+# Close gracefully when finished; this example does not stop a separate coordinator.
+$runningGame = Get-Process -Id $game.game_pid -ErrorAction SilentlyContinue
+if ($runningGame) { [void]$runningGame.CloseMainWindow() }
+```
+
+The launcher accepts `-RunDirectory`, `-DotnetPath`, `-Build`, and `-ShowGame`. It uses `Game.Mod=ra Launch.Map=llm-cooperation-demo` at 1280 x 800, hidden by default and visible when `-ShowGame` is supplied, without lobby clicks. The coordinator reads and writes under `<BridgeDirectory>/Llm/`.
+
+The asset installation receipt is `Support/downloads/ra-content-receipt.json`; it records the official manifest, archive checksum, and individual installed-file checksums. Downloaded dependencies, credentials, and runtime artifacts remain in the ignored `Support/` directory.
