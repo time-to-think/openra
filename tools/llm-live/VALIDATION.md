@@ -31,7 +31,7 @@ Live-05 additionally verified the opt-in shutdown path: the session-bound reques
 
 - Debug solution build: zero warnings and zero errors.
 - LLM bridge C# tests: 34 passed (including session-bound shutdown and opt-in transport).
-- Controller and evidence verifier Node tests: 14 passed.
+- Controller, evidence verifier, and local monitor Node tests: 25 passed.
 - OpenRA map YAML validation: passed with `ENGINE_DIR` set to the checkout root.
 
 Logs, API credentials, downloaded assets, and replays remain under ignored `Support/`; credentials are never part of the change. The run wrapper verifies finalized evidence after closing its own game. With `-KeepGameOpen`, its result is a snapshot and can be recomputed after closing the game.
@@ -39,3 +39,12 @@ Logs, API credentials, downloaded assets, and replays remain under ignored `Supp
 ## Limits
 
 This establishes multi-model coordination with observed effects in the actual engine. It does not establish a victory, better win rate than one model, competent full-game strategy, normal MCV openings, hidden-information play, or generality across maps. The action space is a bounded menu. Normal pathfinding, weapon targeting, harvesting, and legal placement are engine/helper behavior. Model prose is not authoritative evidence; accepted action IDs and subsequent game state are. Correlation is sufficient for this integration check, but is not a causal performance comparison.
+
+## Live monitor validation
+
+The local read-only monitor was checked in the browser against real game records: specialist proposals, coordinator selections, rejected orders, and their actual issue ticks. Historical live-01 shows all 50 issued orders; round 3 preserves the competing harvester/ranger proposals and GLM's selection. New coordinator responses are logged before plan validation so rejected plans remain inspectable.
+
+A new 60-second actual game (`monitor-live-01`) completed 6 of 6 rounds with all four models, 16 correlated issued orders, 7 matching new actors, and 12 commanded combat actors observed moving. No controller failures or game-order rejections occurred. This run verifies integration after adding the response event; it does not measure strategic improvement.
+
+Monitor tests cover partial JSONL writes, newly appended events, run traversal and junction escapes, local Host/Origin checks, methods and static-route allowlisting, and bounded-log truncation. The browser identifies truncated histories and read errors, and distinguishes rejected commands from pending game execution. Launcher smoke checks cover PowerShell parsing, service reuse, refusal to replace another listener, and exclusion of the provider key from monitor/browser environments.
+A 45-second browser observation run (`monitor-live-02`) visibly advanced from round 1 to round 4 without reloading. Round 2 correctly showed a coordinator response rejected for competing infantry queues, with no game execution card claiming success. The final accepted rounds issued 8 correlated orders. A malformed local warmup response discovered before this run was fixed by applying the same supported constrained-JSON path to the readiness check; both local models and the full four-model startup then passed. Browser console inspection found no warnings or errors.

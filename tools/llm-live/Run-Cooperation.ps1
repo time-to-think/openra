@@ -4,7 +4,8 @@ param(
     [string]$RunDirectory,
     [switch]$SkipWarmup,
     [switch]$KeepGameOpen,
-    [switch]$ShowGame
+    [switch]$ShowGame,
+    [switch]$ShowMonitor
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
@@ -13,6 +14,11 @@ if (-not $RunDirectory) {
 }
 $RunDirectory = [IO.Path]::GetFullPath($RunDirectory)
 New-Item -ItemType Directory -Path $RunDirectory -Force | Out-Null
+if ($ShowMonitor) {
+    $runName = (Get-Item -LiteralPath $RunDirectory).Name
+    $monitor = & (Join-Path $PSScriptRoot 'Start-Monitor.ps1') -OpenBrowser -RunName $runName
+    Write-Output ('Monitor: ' + $monitor.url)
+}
 $previousKey = $env:OLLAMA_API_KEY
 $previousShutdown = $env:OPENRA_LLM_ALLOW_SHUTDOWN
 $gameProcess = $null

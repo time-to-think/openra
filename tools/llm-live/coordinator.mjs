@@ -101,6 +101,7 @@ if (!state) {
       const finalPrompt = coordinatorPrompt + (offered.length ? '' : emptyMenuInstruction);
       const decision = await askModel(config.roles.coordinator, finalPrompt, input,
         config.timeout, choiceSchema(offered, 4));
+      await log('coordinator_response', { round, session_id: session, ...decision });
       let selected;
       try { selected = selectCandidates(decision.answer, offered, 4); }
       catch (error) {

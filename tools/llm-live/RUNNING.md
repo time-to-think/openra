@@ -30,6 +30,22 @@ $runDirectory = Join-Path $PWD ('Support/llm-live/runs/' + [DateTime]::UtcNow.To
 
 The default run is hidden for unattended execution. To explicitly request an interactive, visible game, run `./tools/llm-live/Run-Cooperation.ps1 -Seconds 300 -ShowGame`. The game-only launcher also accepts `-ShowGame`. Always use a fresh run directory for a separate experiment. The same root holds the controller trace and the `Llm` file bridge, whose session identifier rejects stale commands. `-Interval` controls the delay between model rounds, defaulting to 12 seconds. Actual response times add to that delay. `-KeepGameOpen` leaves the game running after the coordinator stops; without it, the wrapper enables session-bound shutdown requests and uses the normal OpenRA exit lifecycle to finalize its replay. The coordinator duration starts after it receives the first live observation, and model warmup is additional time. Normal runs verify finalized evidence after closing the game. With `-KeepGameOpen`, verification is a snapshot; re-run the verifier after closing the game for final counts.
 
+## Local message monitor
+
+Double-click `tools/llm-live/Start-Live-Demo.cmd` to start a visible game and open its live monitor in the default browser. The shortcut requests `-ShowMonitor`, `-ShowGame`, and `-KeepGameOpen`. The monitor opens before model warmup and initially waits for the new run's first messages. Default unattended runs do not open a browser. The equivalent command is:
+
+```powershell
+./tools/llm-live/Run-Cooperation.ps1 -Seconds 300 -ShowGame -ShowMonitor -KeepGameOpen
+```
+
+To read existing logs without starting a game or calling any models, double-click `tools/llm-live/Open-Live-Monitor.cmd`. It opens `http://127.0.0.1:18765/`; choose a recorded run from the selector. For a specific run, use `./tools/llm-live/Start-Monitor.ps1 -OpenBrowser -RunName live-03`. Omitting `-OpenBrowser` starts or checks the service and returns its URL without opening a window. The monitor reads runs directly under `Support/llm-live/runs`, so keep monitored custom run directories there.
+
+The interface uses Korean labels and displays model output as received, usually in English. Each specialist message appears when that model response has completed. The display is not a token stream or a view of internal reasoning. It shows independent specialist proposals, the coordinator's selected actions, the resulting command, and recorded game evidence. The specialists do not have a free-form peer conversation; their cooperation happens through shared observations and coordinator decisions.
+
+Selecting an older run displays its historical records. Recent game evidence alone does not mean that the models are still responding: `-KeepGameOpen` can leave the simulation active after the coordinator has finished. Check the separate run/controller status and message timestamps before describing a view as live. A waiting state before the first response is expected during warmup.
+
+The read-only service listens only on `127.0.0.1:18765`, remains available across runs, and does not receive `OLLAMA_API_KEY` in its process environment. Launching it reuses only a service with the expected health response; an unrelated listener on that port produces an error and is never stopped. Service diagnostics and process metadata are saved under `Support/llm-live/monitor/`.
+
 ## Evidence and interpretation
 
 Each run records:
