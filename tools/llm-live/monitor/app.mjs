@@ -72,14 +72,18 @@ function render(data) {
   const rounds = [...new Set(decisions.filter(item => Number.isInteger(item.round) && item.round > 0).map(item => item.round))].sort((a, b) => a - b);
   if ($('follow-round').checked || !rounds.includes(selectedRound)) selectedRound = rounds.at(-1);
   const events = decisions.filter(item => item.round === selectedRound);
-  const [label, state] = roundStatus(events, evidence, data.truncated?.evidence);
-  const nextNav = JSON.stringify([rounds, decisions.map(item => [item.event, item.round]), evidence.map(item => [item.event, item.sequence, item.tick]), selectedRound]);
+  const closed = evidence.some(item => item.event === 'shutdown_requested') ||
+    (decisions.some(item => ['controller_finished', 'controller_failed', 'game_ended'].includes(item.event)) &&
+      (!data.state_updated_at || Date.now() - Date.parse(data.state_updated_at) >= 15000));
+  const unconfirmed = data.truncated?.evidence || closed;
+  const [label, state] = roundStatus(events, evidence, unconfirmed);
+  const nextNav = JSON.stringify([rounds, decisions.map(item => [item.event, item.round]), evidence.map(item => [item.event, item.sequence, item.tick]), selectedRound, unconfirmed]);
   if (nextNav !== navSignature) {
     renderRounds($('rounds'), rounds, decisions, evidence, selectedRound, round => {
       selectedRound = round;
       $('follow-round').checked = false;
       render(snapshot);
-    }, data.truncated?.evidence);
+    }, unconfirmed);
     navSignature = nextNav;
   }
   if (!selectedRound) {
@@ -97,9 +101,9 @@ function render(data) {
   text('round-context', start ? `같은 게임 상태를 바탕으로 제안합니다 · 관찰 tick ${number(start.state?.tick)} · 자원 $${number(start.state?.cash)}` : '전문 모델의 제안과 조정 결과를 연결해 확인하세요.');
   const command = events.findLast(item => item.event === 'command_written');
   const related = evidence.filter(item => command && item.sequence === command.sequence);
-  const signature = JSON.stringify([currentRun, selectedRound, events, related]);
+  const signature = JSON.stringify([currentRun, selectedRound, events, related, unconfirmed]);
   if (signature !== messageSignature) {
-    renderMessages($('messages'), events, evidence, selectedRound, data.truncated?.evidence);
+    renderMessages($('messages'), events, evidence, selectedRound, unconfirmed);
     messageSignature = signature;
   }
 }

@@ -85,7 +85,7 @@ export function renderMessages(container, events, evidence, round, truncated = f
     const game = message('system', command, 'OpenRA');
     game.querySelector('.direction').textContent = '게임 처리 기록';
     const rejected = related.findLast(item => item.event === 'command_rejected');
-    const status = rejected ? '게임이 이 명령 묶음을 거절했습니다. 아래 사유를 확인하세요.' : orders.length ? '게임이 아래 명령을 처리했습니다.' : command.actions?.length ? truncated ? '표시 범위에 게임 처리 기록이 없습니다.' : '명령을 전달했습니다. 게임의 처리 기록을 기다립니다.' : '이번 회차는 추가 명령 없이 대기합니다.';
+    const status = rejected ? '게임이 이 명령 묶음을 거절했습니다. 아래 사유를 확인하세요.' : orders.length ? '게임이 아래 명령을 처리했습니다.' : command.actions?.length ? truncated ? '명령은 전달했으나 게임에서 처리된 기록을 확인할 수 없습니다.' : '명령을 전달했습니다. 게임의 처리 기록을 기다립니다.' : '이번 회차는 추가 명령 없이 대기합니다.';
     game.append(node('p', 'summary', status));
     if (rejected) game.append(rawDetails(rejected, round + 'command-rejected', '명령 거절 사유 보기'));
     const list = node('ul', 'execution-list');
