@@ -41,7 +41,8 @@ let state;
 const waitingSince = Date.now();
 await log('controller_started', {
   roles: Object.fromEntries(Object.entries(config.roles).map(([role, spec]) => [role, spec.model])),
-  max_seconds: config.seconds,
+  max_seconds: config.seconds, execution_mode: config.execution_mode,
+  endpoints: Object.fromEntries(Object.entries(config.roles).map(([role, spec]) => [role, spec.url])),
 });
 while (!state && !stopped && Date.now() - waitingSince < 120000) {
   try { state = await readState(); } catch { await delay(500); }

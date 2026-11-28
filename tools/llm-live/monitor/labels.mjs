@@ -1,9 +1,23 @@
 export const roles = {
-  economy: { name: '경제', model: 'Qwen3 1.7B' },
-  production: { name: '생산', model: 'Qwen3 4B Instruct' },
-  combat: { name: '전투', model: 'DeepSeek V4.1 Flash' },
-  coordinator: { name: '조정', model: 'GLM 5.3' },
+  economy: { name: '경제' },
+  production: { name: '생산' },
+  combat: { name: '전투' },
+  coordinator: { name: '조정 모델' },
 };
+export function modelNames(events) {
+  const index = events.findLastIndex(item => item.event === 'controller_started');
+  const current = events.slice(Math.max(0, index));
+  const configured = current.find(item => item.event === 'controller_started')?.roles || {};
+  const models = {};
+  for (const role of Object.keys(roles))
+    if (typeof configured[role] === 'string' && configured[role]) models[role] = configured[role];
+  for (const event of current) {
+    const role = event.role || (['coordinator_response', 'coordinator_decision'].includes(event.event) ? 'coordinator' : null);
+    if (Object.hasOwn(roles, role) && typeof event.model === 'string' && event.model)
+      models[role] = event.model;
+  }
+  return models;
+}
 const names = {
   powr: '발전소', apwr: '고급 발전소', proc: '정제소', silo: '저장고', harv: '수확 차량',
   tent: '막사', barr: '막사', weap: '차량 공장', dome: '레이더', fix: '수리소',
@@ -42,6 +56,6 @@ export function roundStatus(events, evidence, truncated = false) {
   if (command && evidence.some(item => item.sequence === command.sequence && item.event === 'order_issued')) return ['명령 발행됨', 'good'];
   if (command) return [truncated ? '처리 기록 없음' : '게임 반영 대기', ''];
   if (events.some(item => item.event === 'coordinator_decision')) return ['조정 완료', ''];
-  if (events.filter(item => item.event === 'specialist_proposal').length === 3) return ['GLM 조정 중', ''];
+  if (events.filter(item => item.event === 'specialist_proposal').length === 3) return ['조정 모델 판단 중', ''];
   return ['모델 응답 중', ''];
 }

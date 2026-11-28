@@ -1,4 +1,4 @@
-import { number, roundStatus } from './labels.mjs';
+import { roles, modelNames, number, roundStatus } from './labels.mjs';
 import { renderMessages, renderRounds } from './view.mjs';
 const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -16,6 +16,8 @@ function chooseRun(id) {
   currentRun = id;
   selectedRound = null;
   snapshot = null;
+  $('execution-mode').hidden = true;
+  for (const role of Object.keys(roles)) text('model-' + role, '모델 확인 중');
   $('messages').replaceChildren();
   messageSignature = navSignature = '';
   const url = new URL(location.href);
@@ -72,6 +74,9 @@ function render(data) {
   const rounds = [...new Set(decisions.filter(item => Number.isInteger(item.round) && item.round > 0).map(item => item.round))].sort((a, b) => a - b);
   if ($('follow-round').checked || !rounds.includes(selectedRound)) selectedRound = rounds.at(-1);
   const events = decisions.filter(item => item.round === selectedRound);
+  const models = modelNames(decisions.filter(item => !Number.isInteger(item.round) || item.round <= (selectedRound ?? Infinity)));
+  for (const role of Object.keys(roles)) text('model-' + role, models[role] || '모델 확인 중');
+  $('execution-mode').hidden = decisions.findLast(item => item.event === 'controller_started')?.execution_mode !== 'local_only';
   const closed = evidence.some(item => item.event === 'shutdown_requested') ||
     (decisions.some(item => ['controller_finished', 'controller_failed', 'game_ended'].includes(item.event)) &&
       (!data.state_updated_at || Date.now() - Date.parse(data.state_updated_at) >= 15000));
@@ -101,9 +106,9 @@ function render(data) {
   text('round-context', start ? `같은 게임 상태를 바탕으로 제안합니다 · 관찰 tick ${number(start.state?.tick)} · 자원 $${number(start.state?.cash)}` : '전문 모델의 제안과 조정 결과를 연결해 확인하세요.');
   const command = events.findLast(item => item.event === 'command_written');
   const related = evidence.filter(item => command && item.sequence === command.sequence);
-  const signature = JSON.stringify([currentRun, selectedRound, events, related, unconfirmed]);
+  const signature = JSON.stringify([currentRun, selectedRound, events, related, unconfirmed, models]);
   if (signature !== messageSignature) {
-    renderMessages($('messages'), events, evidence, selectedRound, unconfirmed);
+    renderMessages($('messages'), events, evidence, selectedRound, unconfirmed, models);
     messageSignature = signature;
   }
 }
