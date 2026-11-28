@@ -49,6 +49,9 @@ namespace OpenRA
 
 		internal static OrderManager OrderManager;
 		static Server.Server server;
+		internal static int? LocalBotRandomSeed => LocalBotSeed.Read(LocalBotSeed.IsActiveLocalWorld(
+			server?.Type, server?.State, OrderManager?.Connection is ReplayConnection,
+			server?.LobbyInfo.GlobalSettings.GameUid, OrderManager?.LobbyInfo.GlobalSettings.GameUid));
 
 		public static MersenneTwister CosmeticRandom = new(); // not synced
 

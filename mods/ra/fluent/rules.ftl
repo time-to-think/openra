@@ -937,6 +937,9 @@ actor-powerproxy-paratroopers =
     anywhere on the map.
 
 ## ai.yaml
+bot-llm-ai =
+    .name = LLM Cooperation AI
+
 bot-rush-ai =
     .name = Rush AI
 

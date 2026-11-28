@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenRA · LLM 협업 관찰실</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">O<span>R</span></span><div>OPENRA <span class="brand-sub">COLLABORATION LAB</span></div></div>
+    <span id="connection" class="connection">연결 중</span>
+  </header>
+  <main>
+    <div class="heading">
+      <div><p class="eyebrow">LIVE OBSERVATION</p><h1 id="mode-title">LLM 협업 관찰실</h1><p class="intro">누가 무엇을 제안했고, 어떤 결정이 게임으로 이어졌는지 봅니다.</p></div>
+      <div class="run-picker"><label for="run">경기 선택</label><select id="run"><option value="">경기 기록을 찾는 중…</option></select><label class="check"><input id="follow-run" type="checkbox" checked> 새 경기가 시작되면 따라가기</label></div>
+    </div>
+    <section class="flow" aria-label="모델 판단 방식">
+      <div id="multi-flow" class="flow-steps"><span><span class="role-dot economy"></span>경제 <span class="plus">+</span><span class="role-dot production"></span>생산 <span class="plus">+</span><span class="role-dot combat"></span>전투</span><span class="arrow">→</span><span><span class="role-dot coordinator"></span>조정 모델</span><span class="arrow">→</span><span>OpenRA 명령</span></div>
+      <div id="single-flow" class="flow-steps" hidden><span><span class="role-dot baseline"></span>단일 모델 · 경제·생산·전투 판단</span><span class="arrow">→</span><span>OpenRA 명령</span></div>
+      <span id="execution-mode" class="pill good" hidden>로컬 전용</span>
+      <p>각 모델의 응답이 완료될 때 갱신됩니다.</p>
+    </section>
+    <section id="model-roster" class="model-roster" aria-label="역할별 모델">
+      <div><span>경제</span><strong id="model-economy">모델 확인 중</strong></div>
+      <div><span>생산</span><strong id="model-production">모델 확인 중</strong></div>
+      <div><span>전투</span><strong id="model-combat">모델 확인 중</strong></div>
+      <div><span>조정 모델</span><strong id="model-coordinator">모델 확인 중</strong></div>
+      <div hidden><span>단독 모델 · 전체 행동 선택</span><strong id="model-baseline">모델 확인 중</strong></div>
+    </section>
+    <section class="metrics" aria-label="경기 상태">
+      <div><span>현재 상태</span><strong id="status">대기 중</strong><small id="status-note">경기를 시작하면 내용이 나타납니다.</small></div>
+      <div><span>게임 시간</span><strong id="game-time">—</strong><small id="tick">게임 연결 대기</small></div>
+      <div><span>보유 자원</span><strong id="cash">—</strong><small id="army">게임 상태 대기</small></div>
+      <div><span>발행된 게임 명령</span><strong id="orders">0</strong><small>명령 발행 수 · 완료 수와 다릅니다</small></div>
+    </section>
+    <div id="notice" class="notice" hidden></div>
+    <div class="workspace">
+      <aside class="round-panel"><div class="panel-title"><h2>판단 흐름</h2><label class="check"><input id="follow-round" type="checkbox" checked> 최신</label></div><nav id="rounds" aria-label="판단 회차"></nav></aside>
+      <section class="conversation" aria-live="polite" aria-atomic="false">
+        <div class="conversation-head"><div><p class="eyebrow" id="round-label">WAITING FOR A GAME</p><h2 id="round-title">경기를 기다리고 있어요</h2></div><span id="round-state" class="pill">대기</span></div>
+        <p id="round-context" class="context">바탕화면의 「OpenRA LLM 협업 시연」을 실행하면 이 화면에도 기록이 도착합니다.</p>
+        <div id="messages" class="messages"><div class="empty"><span class="empty-symbol">↗</span><h3>제안부터 실행까지, 한 화면에서</h3><p>전문 모델의 제안 → 조정 모델의 선택 → 실제 게임 명령을 차례로 표시합니다.</p></div></div>
+      </section>
+    </div>
+    <footer><span id="mode-note">전문 모델 3개 + 조정 모델 1개 · 중앙 조정 방식</span><span>모델의 설명은 원문 그대로 표시합니다. 원문과 실제 명령을 함께 확인하세요.</span></footer>
+  </main>
+</body>
+</html>

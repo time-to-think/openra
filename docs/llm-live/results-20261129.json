@@ -1,0 +1,556 @@
+{
+  "date": "2026-11-29",
+  "experiment_commit": "225081328e6125fbe522da6b71d094e56e3ac231",
+  "configuration_sha256": "b218e1c4559428cf0228c0c6c580d9fddcf1da88a9fc97186ddc02960a11fd17",
+  "protocol": {
+    "map": "llm-cooperation-demo",
+    "opponent": "normal",
+    "max_tick": 9000,
+    "decision_ticks": 250,
+    "seconds": 900,
+    "seeds": [
+      104729,
+      130363,
+      155921
+    ],
+    "profiles": {
+      "single": {
+        "baseline": "qwen3:4b-instruct"
+      },
+      "multi": {
+        "economy": "qwen2.5:1.5b",
+        "production": "qwen3:1.7b",
+        "combat": "llama3.2:3b",
+        "coordinator": "qwen3:4b-instruct"
+      }
+    }
+  },
+  "runs": [
+    {
+      "seed": 104729,
+      "mode": "single",
+      "outcome": "unfinished",
+      "valid": false,
+      "problems": [
+        "Game stopped before the common tick horizon."
+      ],
+      "metric_tick": 1552,
+      "stop_reason": "failure_limit",
+      "rounds": 7,
+      "successful_rounds": 4,
+      "failed_rounds": 3,
+      "model_calls": 7,
+      "model_call_failures": 0,
+      "issued_orders": 8,
+      "order_rejections": 0,
+      "response_rejections": 0,
+      "initial": {
+        "army": 7,
+        "harvesters": 1,
+        "buildings": 6,
+        "walls": 0,
+        "cash": 10000
+      },
+      "final": {
+        "army": 3,
+        "harvesters": 2,
+        "buildings": 7,
+        "walls": 0,
+        "cash": 9100
+      },
+      "observed_new_owned_actors": {
+        "army": 5,
+        "harvesters": 1,
+        "buildings": 1,
+        "walls": 0
+      },
+      "per_role": [
+        {
+          "role": "baseline",
+          "calls": 7,
+          "failures": 0,
+          "token_reporting_calls": 7,
+          "input_tokens": 15338,
+          "output_tokens": 288,
+          "latency": {
+            "count": 7,
+            "median_ms": 1092,
+            "p95_ms": 1200,
+            "total_ms": 7106
+          }
+        }
+      ],
+      "latency": {
+        "count": 7,
+        "median_ms": 1092,
+        "p95_ms": 1200,
+        "total_ms": 7106
+      },
+      "initial_state_hash": "567bd3ecfad70a82a58c520a3304e166c3bff4e5cbbc002bfb731a190510525b",
+      "observed_seed": 104729,
+      "observed_bot_seed": 1592560429,
+      "cooperation_verified": null,
+      "multi_role_rounds": null,
+      "failure_reasons": [
+        "Two commands compete for one production queue."
+      ]
+    },
+    {
+      "seed": 104729,
+      "mode": "multi",
+      "outcome": "loss",
+      "valid": true,
+      "problems": [],
+      "metric_tick": 8126,
+      "stop_reason": "game_ended",
+      "rounds": 33,
+      "successful_rounds": 33,
+      "failed_rounds": 0,
+      "model_calls": 132,
+      "model_call_failures": 0,
+      "issued_orders": 37,
+      "order_rejections": 1,
+      "response_rejections": 0,
+      "initial": {
+        "army": 7,
+        "harvesters": 1,
+        "buildings": 6,
+        "walls": 0,
+        "cash": 10000
+      },
+      "final": {
+        "army": 0,
+        "harvesters": 0,
+        "buildings": 0,
+        "walls": 0,
+        "cash": 9698
+      },
+      "observed_new_owned_actors": {
+        "army": 1,
+        "harvesters": 0,
+        "buildings": 0,
+        "walls": 27
+      },
+      "per_role": [
+        {
+          "role": "economy",
+          "calls": 33,
+          "failures": 0,
+          "token_reporting_calls": 33,
+          "input_tokens": 57261,
+          "output_tokens": 936,
+          "latency": {
+            "count": 33,
+            "median_ms": 728,
+            "p95_ms": 1367,
+            "total_ms": 26063
+          }
+        },
+        {
+          "role": "production",
+          "calls": 33,
+          "failures": 0,
+          "token_reporting_calls": 33,
+          "input_tokens": 65365,
+          "output_tokens": 1523,
+          "latency": {
+            "count": 33,
+            "median_ms": 1149,
+            "p95_ms": 1461,
+            "total_ms": 38136
+          }
+        },
+        {
+          "role": "combat",
+          "calls": 33,
+          "failures": 0,
+          "token_reporting_calls": 33,
+          "input_tokens": 51765,
+          "output_tokens": 776,
+          "latency": {
+            "count": 33,
+            "median_ms": 1036,
+            "p95_ms": 1389,
+            "total_ms": 35479
+          }
+        },
+        {
+          "role": "coordinator",
+          "calls": 33,
+          "failures": 0,
+          "token_reporting_calls": 33,
+          "input_tokens": 61970,
+          "output_tokens": 2419,
+          "latency": {
+            "count": 33,
+            "median_ms": 1098,
+            "p95_ms": 1342,
+            "total_ms": 35654
+          }
+        }
+      ],
+      "latency": {
+        "count": 132,
+        "median_ms": 1081,
+        "p95_ms": 1367,
+        "total_ms": 135332
+      },
+      "initial_state_hash": "567bd3ecfad70a82a58c520a3304e166c3bff4e5cbbc002bfb731a190510525b",
+      "observed_seed": 104729,
+      "observed_bot_seed": 1592560429,
+      "cooperation_verified": true,
+      "multi_role_rounds": 8,
+      "failure_reasons": []
+    },
+    {
+      "seed": 130363,
+      "mode": "multi",
+      "outcome": "unfinished",
+      "valid": true,
+      "problems": [],
+      "metric_tick": 9001,
+      "stop_reason": "tick_limit",
+      "rounds": 36,
+      "successful_rounds": 36,
+      "failed_rounds": 0,
+      "model_calls": 144,
+      "model_call_failures": 0,
+      "issued_orders": 69,
+      "order_rejections": 1,
+      "response_rejections": 0,
+      "initial": {
+        "army": 7,
+        "harvesters": 1,
+        "buildings": 6,
+        "walls": 0,
+        "cash": 10000
+      },
+      "final": {
+        "army": 0,
+        "harvesters": 1,
+        "buildings": 1,
+        "walls": 0,
+        "cash": 11400
+      },
+      "observed_new_owned_actors": {
+        "army": 33,
+        "harvesters": 0,
+        "buildings": 0,
+        "walls": 0
+      },
+      "per_role": [
+        {
+          "role": "economy",
+          "calls": 36,
+          "failures": 0,
+          "token_reporting_calls": 36,
+          "input_tokens": 65425,
+          "output_tokens": 767,
+          "latency": {
+            "count": 36,
+            "median_ms": 664,
+            "p95_ms": 801,
+            "total_ms": 24256
+          }
+        },
+        {
+          "role": "production",
+          "calls": 36,
+          "failures": 0,
+          "token_reporting_calls": 36,
+          "input_tokens": 75919,
+          "output_tokens": 1305,
+          "latency": {
+            "count": 36,
+            "median_ms": 1137,
+            "p95_ms": 1252,
+            "total_ms": 40370
+          }
+        },
+        {
+          "role": "combat",
+          "calls": 36,
+          "failures": 0,
+          "token_reporting_calls": 36,
+          "input_tokens": 63479,
+          "output_tokens": 1212,
+          "latency": {
+            "count": 36,
+            "median_ms": 1167.5,
+            "p95_ms": 1290,
+            "total_ms": 41771
+          }
+        },
+        {
+          "role": "coordinator",
+          "calls": 36,
+          "failures": 0,
+          "token_reporting_calls": 36,
+          "input_tokens": 71585,
+          "output_tokens": 3077,
+          "latency": {
+            "count": 36,
+            "median_ms": 1250.5,
+            "p95_ms": 1408,
+            "total_ms": 44158
+          }
+        }
+      ],
+      "latency": {
+        "count": 144,
+        "median_ms": 1131,
+        "p95_ms": 1310,
+        "total_ms": 150555
+      },
+      "initial_state_hash": "567bd3ecfad70a82a58c520a3304e166c3bff4e5cbbc002bfb731a190510525b",
+      "observed_seed": 130363,
+      "observed_bot_seed": 1592585999,
+      "cooperation_verified": true,
+      "multi_role_rounds": 34,
+      "failure_reasons": []
+    },
+    {
+      "seed": 130363,
+      "mode": "single",
+      "outcome": "unfinished",
+      "valid": true,
+      "problems": [],
+      "metric_tick": 9001,
+      "stop_reason": "tick_limit",
+      "rounds": 36,
+      "successful_rounds": 29,
+      "failed_rounds": 7,
+      "model_calls": 36,
+      "model_call_failures": 0,
+      "issued_orders": 61,
+      "order_rejections": 0,
+      "response_rejections": 0,
+      "initial": {
+        "army": 7,
+        "harvesters": 1,
+        "buildings": 6,
+        "walls": 0,
+        "cash": 10000
+      },
+      "final": {
+        "army": 4,
+        "harvesters": 2,
+        "buildings": 7,
+        "walls": 0,
+        "cash": 11450
+      },
+      "observed_new_owned_actors": {
+        "army": 32,
+        "harvesters": 1,
+        "buildings": 1,
+        "walls": 0
+      },
+      "per_role": [
+        {
+          "role": "baseline",
+          "calls": 36,
+          "failures": 0,
+          "token_reporting_calls": 36,
+          "input_tokens": 87054,
+          "output_tokens": 1804,
+          "latency": {
+            "count": 36,
+            "median_ms": 1165,
+            "p95_ms": 1285,
+            "total_ms": 41006
+          }
+        }
+      ],
+      "latency": {
+        "count": 36,
+        "median_ms": 1165,
+        "p95_ms": 1285,
+        "total_ms": 41006
+      },
+      "initial_state_hash": "567bd3ecfad70a82a58c520a3304e166c3bff4e5cbbc002bfb731a190510525b",
+      "observed_seed": 130363,
+      "observed_bot_seed": 1592585999,
+      "cooperation_verified": null,
+      "multi_role_rounds": null,
+      "failure_reasons": [
+        "Two commands compete for one production queue."
+      ]
+    },
+    {
+      "seed": 155921,
+      "mode": "single",
+      "outcome": "unfinished",
+      "valid": false,
+      "problems": [
+        "Game stopped before the common tick horizon."
+      ],
+      "metric_tick": 1802,
+      "stop_reason": "failure_limit",
+      "rounds": 8,
+      "successful_rounds": 4,
+      "failed_rounds": 4,
+      "model_calls": 8,
+      "model_call_failures": 0,
+      "issued_orders": 10,
+      "order_rejections": 0,
+      "response_rejections": 0,
+      "initial": {
+        "army": 7,
+        "harvesters": 1,
+        "buildings": 6,
+        "walls": 0,
+        "cash": 10000
+      },
+      "final": {
+        "army": 2,
+        "harvesters": 1,
+        "buildings": 6,
+        "walls": 0,
+        "cash": 9300
+      },
+      "observed_new_owned_actors": {
+        "army": 6,
+        "harvesters": 0,
+        "buildings": 0,
+        "walls": 0
+      },
+      "per_role": [
+        {
+          "role": "baseline",
+          "calls": 8,
+          "failures": 0,
+          "token_reporting_calls": 8,
+          "input_tokens": 18214,
+          "output_tokens": 378,
+          "latency": {
+            "count": 8,
+            "median_ms": 1134.5,
+            "p95_ms": 1278,
+            "total_ms": 8943
+          }
+        }
+      ],
+      "latency": {
+        "count": 8,
+        "median_ms": 1134.5,
+        "p95_ms": 1278,
+        "total_ms": 8943
+      },
+      "initial_state_hash": "567bd3ecfad70a82a58c520a3304e166c3bff4e5cbbc002bfb731a190510525b",
+      "observed_seed": 155921,
+      "observed_bot_seed": 1592750885,
+      "cooperation_verified": null,
+      "multi_role_rounds": null,
+      "failure_reasons": [
+        "Two commands compete for one production queue."
+      ]
+    },
+    {
+      "seed": 155921,
+      "mode": "multi",
+      "outcome": "loss",
+      "valid": true,
+      "problems": [],
+      "metric_tick": 7376,
+      "stop_reason": "game_ended",
+      "rounds": 30,
+      "successful_rounds": 30,
+      "failed_rounds": 0,
+      "model_calls": 120,
+      "model_call_failures": 0,
+      "issued_orders": 54,
+      "order_rejections": 2,
+      "response_rejections": 0,
+      "initial": {
+        "army": 7,
+        "harvesters": 1,
+        "buildings": 6,
+        "walls": 0,
+        "cash": 10000
+      },
+      "final": {
+        "army": 0,
+        "harvesters": 0,
+        "buildings": 0,
+        "walls": 0,
+        "cash": 9400
+      },
+      "observed_new_owned_actors": {
+        "army": 25,
+        "harvesters": 0,
+        "buildings": 0,
+        "walls": 1
+      },
+      "per_role": [
+        {
+          "role": "economy",
+          "calls": 30,
+          "failures": 0,
+          "token_reporting_calls": 30,
+          "input_tokens": 55398,
+          "output_tokens": 734,
+          "latency": {
+            "count": 30,
+            "median_ms": 693,
+            "p95_ms": 868,
+            "total_ms": 21234
+          }
+        },
+        {
+          "role": "combat",
+          "calls": 30,
+          "failures": 0,
+          "token_reporting_calls": 30,
+          "input_tokens": 52902,
+          "output_tokens": 951,
+          "latency": {
+            "count": 30,
+            "median_ms": 1158,
+            "p95_ms": 1313,
+            "total_ms": 34381
+          }
+        },
+        {
+          "role": "production",
+          "calls": 30,
+          "failures": 0,
+          "token_reporting_calls": 30,
+          "input_tokens": 63708,
+          "output_tokens": 1115,
+          "latency": {
+            "count": 30,
+            "median_ms": 1142,
+            "p95_ms": 1308,
+            "total_ms": 39369
+          }
+        },
+        {
+          "role": "coordinator",
+          "calls": 30,
+          "failures": 0,
+          "token_reporting_calls": 30,
+          "input_tokens": 61739,
+          "output_tokens": 2082,
+          "latency": {
+            "count": 30,
+            "median_ms": 1073,
+            "p95_ms": 1183,
+            "total_ms": 32096
+          }
+        }
+      ],
+      "latency": {
+        "count": 120,
+        "median_ms": 1087.5,
+        "p95_ms": 1303,
+        "total_ms": 127080
+      },
+      "initial_state_hash": "567bd3ecfad70a82a58c520a3304e166c3bff4e5cbbc002bfb731a190510525b",
+      "observed_seed": 155921,
+      "observed_bot_seed": 1592750885,
+      "cooperation_verified": true,
+      "multi_role_rounds": 26,
+      "failure_reasons": []
+    }
+  ]
+}

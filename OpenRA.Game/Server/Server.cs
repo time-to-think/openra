@@ -304,7 +304,7 @@ namespace OpenRA.Server
 
 			playerDatabase = modData.GetOrCreate<PlayerDatabase>();
 
-			randomSeed = (int)DateTime.Now.ToBinary();
+			randomSeed = LocalBotSeed.Read(type == ServerType.Local) ?? (int)DateTime.Now.ToBinary();
 
 			if (IsMultiplayer && settings.EnableGeoIP)
 				GeoIP.Initialize();
