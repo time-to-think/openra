@@ -11,6 +11,7 @@
 
 using System;
 using System.Globalization;
+using OpenRA.Server;
 
 namespace OpenRA.Support
 {
@@ -29,6 +30,14 @@ namespace OpenRA.Support
 		{
 			return Parse(localServer, Environment.GetEnvironmentVariable("OPENRA_LLM_DIR"),
 				Environment.GetEnvironmentVariable("OPENRA_LLM_SEED"));
+		}
+
+		public static bool IsActiveLocalWorld(ServerType? serverType, ServerState? serverState,
+			bool isReplay, string serverGameUid, string worldGameUid)
+		{
+			return serverType == ServerType.Local && serverState == ServerState.GameStarted && !isReplay
+				&& !string.IsNullOrEmpty(serverGameUid)
+				&& string.Equals(serverGameUid, worldGameUid, StringComparison.Ordinal);
 		}
 
 		public static int DeriveBotSeed(int seed) => seed ^ 0x5EED1234;

@@ -2,7 +2,7 @@
 
 This scenario uses the real Red Alert simulation and unmodified Desert Rats terrain. `Llm` is an England map player controlled by the LLM bridge; `Enemy` is the normal built-in Russia bot. Both have a construction yard, two power plants, a refinery, a barracks, a vehicle factory, one harvester, and a small army. Each starts with $10,000. The two initial refineries have their free-unit spawn disabled because their initial harvesters are explicitly placed; newly constructed refineries retain their normal behavior.
 
-Only `LlmBotModule` is enabled for `Llm`. The ordinary base builder, unit builder, squad manager, and harvester bot modules are disabled for that player. Four different installed local models make the planning decisions: Qwen2.5 1.5B for economy, Qwen3 1.7B for production, Llama3.2 3B for combat, and Qwen3 4B Instruct for coordination. They are distinct model weights: three Qwen models and one Llama model. Specialists receive the same game observation and propose menu actions; the coordinator accepts a subset after resolving shared-resource conflicts. Normal unit pathfinding, automatic harvesting, combat targeting, and mechanical placement of an LLM-selected completed building remain engine/helper behavior.
+Only `LlmBotModule` is enabled for `Llm`. The ordinary base builder, unit builder, squad manager, and harvester bot modules are disabled for that player. In the default multi mode, four different installed local models make the planning decisions: Qwen2.5 1.5B for economy, Qwen3 1.7B for production, Llama3.2 3B for combat, and Qwen3 4B Instruct for coordination. They are distinct model weights: three Qwen models and one Llama model. Specialists receive the same game observation and propose menu actions; the coordinator accepts a subset after resolving shared-resource conflicts. Normal unit pathfinding, automatic harvesting, combat targeting, and mechanical placement of an LLM-selected completed building remain engine/helper behavior.
 
 Candidate menus use the engine's localized `display_name` when available and retain the internal actor type as the stable action identity. Buildable items also include `placement_possible`, checked mechanically with OpenRA's normal terrain, footprint, and base-proximity rules. For buildings, this check searches only within 16 cells of the player's existing base providers; it does not establish that a structure can be placed anywhere on the map. The same search places completed buildings, and menus omit structures without a currently valid site. A site can become blocked before construction finishes, so this snapshot check is not a placement guarantee.
 
@@ -45,6 +45,22 @@ $runDirectory = Join-Path $PWD ('Support/llm-live/runs/' + [DateTime]::UtcNow.To
 
 The default run is hidden for unattended execution. To explicitly request an interactive, visible game, run `./tools/llm-live/Run-Cooperation.ps1 -Seconds 300 -ShowGame`. The game-only launcher also accepts `-ShowGame`. Always use a fresh run directory for a separate experiment. The same root holds the controller trace and the `Llm` file bridge, whose session identifier rejects stale commands. `-Interval` controls the delay between model rounds, defaulting to 12 seconds. Actual response times add to that delay. `-KeepGameOpen` leaves the game running after the coordinator stops; without it, the wrapper enables session-bound shutdown requests and uses the normal OpenRA exit lifecycle to finalize its replay. The coordinator duration starts after it receives the first live observation, and model warmup is additional time. Normal runs verify finalized evidence after closing the game. With `-KeepGameOpen`, verification is a snapshot; re-run the verifier after closing the game for final counts.
 
+## Single-model checks and paired evaluation
+
+`Run-Cooperation.ps1 -Mode single` uses one `qwen3:4b-instruct` call per round to select from the full shared menu. The default `-Mode multi` uses three specialist calls followed by a coordinator call. Both modes share the objective, feedback, cash/conflict checks and limits of one economic, two production and one combat action, at most four total. This compares complete systems; the inference budgets are not matched.
+
+The wrapper also accepts `-Seed`, `-MaxTick` and `-DecisionTicks`. A positive decision-tick setting gates rounds by simulation progress instead of the `-Interval` delay; inference and the game run concurrently. `-Seed` opts into initialization of both the shared simulation seed and the derived normal-bot seed, which the controller checks before planning. Single mode and `-Comparison` use execution-oriented inspection, since the historical cooperation verifier requires four role responses.
+
+Bot-stream seeding is limited to the active local game: the server must be started, the connection must not be a replay, and the server/world game identifiers must match. Closed-server state cannot carry the override into a later remote game or replay. This lifecycle guard was added after experiment commit `225081328e6125fbe522da6b71d094e56e3ac231`; its six-run campaign used fresh processes and the original manifest/reports are preserved. See [EVALUATION.md](EVALUATION.md) for that distinction.
+
+For the frozen six-run evaluation, use `Run-Comparison.ps1` with seeds `104729, 130363, 155921`, a 9,000-tick horizon, 250-tick decision gate and 900-second controller watchdog. It records source/binary/model fingerprints and checks for drift between trials. The exact command, seed-hook rationale, report fields, failure treatment and limits are documented in [EVALUATION.md](EVALUATION.md). Use a fresh campaign directory and do not change the frozen runtime between paired trials. An unfinished or aborted run is not automatically a draw or a loss.
+
+## Outcome feedback and failure stopping
+
+The controller sends `previous.feedback` to the next model requests, using current-session evidence and before/after raw game state. It includes rejection/validation reasons, acknowledgement state, production queue status, observed actor changes, army counts, cash and power changes. Detailed `feedback_recorded` events remain in `decisions.jsonl`. Pending or issued orders and queued production do not count as completed actions; damage and missing actors do not establish successful attacks or confirmed kills.
+
+The default stop threshold is three distinct failed rounds/commands without intervening qualifying observed progress. Model/plan errors, unresolved acknowledgement timeouts and wholly rejected commands count; re-reading one failure does not count twice. Pending work neither increases nor clears the streak. Observed matching production, commanded-unit movement, or a stop followed by idle can clear it; a partial rejection alone does not automatically fail the whole round. This is not an automatic inactivity timeout for legal empty plans. At `failure_limit`, decisions stop and the wrapper closes the game gracefully unless `-KeepGameOpen` is set. See [EVALUATION.md](EVALUATION.md) for precise status meanings and audit limitations.
+
 ## Local message monitor
 
 Use the existing desktop demonstration shortcut or double-click `tools/llm-live/Start-Live-Demo.cmd` to start a visible game and open its live monitor in the default browser. The shortcut runs the models for five minutes and requests `-ShowMonitor`, `-ShowGame`, and `-KeepGameOpen`. After the controller stops, the game remains open and can continue playing without new LLM decisions. The monitor opens before model warmup and initially waits for the new run's first messages. Default unattended runs do not open a browser. The equivalent command is:
@@ -65,19 +81,19 @@ The read-only service listens only on `127.0.0.1:18765`, remains available acros
 
 Each run records:
 
-- `decisions.jsonl`: model identities, independent proposals, coordinator choices, and written command envelopes.
+- `decisions.jsonl`: model identities, call attempts/timing/token reports, specialist or baseline responses, choices, outcome feedback, failure streaks, stop reasons, and written command envelopes.
 - `Llm/evidence.jsonl`: simulation ticks, received collaboration, issued or rejected orders, and periodic observed state.
 - `Llm/state.json` and `Llm/command.json`: the latest state and command for that session.
-- `verification.json`: correlated model-to-command-to-game evidence and observed production/movement effects.
+- `verification.json`: correlated four-role model-to-command-to-game evidence for normal multi demonstrations; `execution-verification.json` provides execution-oriented inspection for single/comparison runs. Neither is a win claim.
 - `game-process.json`, `game.stdout.log`, `game.stderr.log`, and controller logs: process and runtime diagnostics.
 
-Recheck a completed run without calling models or launching the game:
+Recheck a completed four-role demonstration without calling models or launching the game. For single/comparison runs, use `node ./tools/llm-live/benchmark.mjs inspect $runDirectory` instead:
 
 ```powershell
 node ./tools/llm-live/verify.mjs $runDirectory
 ```
 
-An `order_issued` event means the bridge queued a valid order; it is not by itself proof of a completed action. Verify a subsequent production queue entry, a newly spawned owned actor, a placed building, or later position/health changes in a commanded combat unit. A model's prose can disagree with its selected ID: the recorded menu action and actual game behavior are authoritative. Units can die while models are responding, so rejected stale group orders are recorded rather than treated as successful execution.
+An `order_issued` event means the bridge queued a valid order; it is not by itself proof of a completed action. Verify a subsequent production queue entry, a newly spawned owned actor, a placed building, or later position/health changes in a commanded combat unit. A model's prose can disagree with its selected ID: the recorded menu action and actual game behavior are authoritative. Units can die while models are responding. Group actions skip unavailable members when valid owned members remain; wholly unavailable groups and unsafe ownership/target conditions are rejected and recorded rather than treated as successful execution.
 
 ## Historical cloud-backed collaboration example
 
@@ -113,6 +129,6 @@ $runningGame = Get-Process -Id $game.game_pid -ErrorAction SilentlyContinue
 if ($runningGame) { [void]$runningGame.CloseMainWindow() }
 ```
 
-The launcher accepts `-RunDirectory`, `-DotnetPath`, `-Build`, and `-ShowGame`. It uses `Game.Mod=ra Launch.Map=llm-cooperation-demo` at 1280 x 800, hidden by default and visible when `-ShowGame` is supplied, without lobby clicks. The coordinator reads and writes under `<BridgeDirectory>/Llm/`.
+The launcher accepts `-RunDirectory`, `-DotnetPath`, `-Build`, `-Seed`, and `-ShowGame`. `-Seed` is set only in the launched game environment and restored in the caller afterward. It uses `Game.Mod=ra Launch.Map=llm-cooperation-demo` at 1280 x 800, hidden by default and visible when `-ShowGame` is supplied, without lobby clicks. The coordinator reads and writes under `<BridgeDirectory>/Llm/`.
 
 The asset installation receipt is `Support/downloads/ra-content-receipt.json`; it records the official manifest, archive checksum, and individual installed-file checksums. Downloaded dependencies and runtime artifacts remain in the ignored `Support/` directory.

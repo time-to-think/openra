@@ -11,6 +11,7 @@
 
 using System;
 using NUnit.Framework;
+using OpenRA.Server;
 using OpenRA.Support;
 
 namespace OpenRA.Test
@@ -25,6 +26,24 @@ namespace OpenRA.Test
 		public void DefaultAndNonlocalGamesAreUnaffected(bool local, string directory, string value)
 		{
 			Assert.That(LocalBotSeed.Parse(local, directory, value), Is.Null);
+		}
+
+		[TestCase(ServerType.Local, ServerState.GameStarted, false, "match", "match", true)]
+		[TestCase(ServerType.Local, ServerState.WaitingPlayers, false, "match", "match", false)]
+		[TestCase(ServerType.Local, ServerState.ShuttingDown, false, "match", "match", false)]
+		[TestCase(null, null, false, "match", "match", false)]
+		[TestCase(ServerType.Skirmish, ServerState.GameStarted, false, "match", "match", false)]
+		[TestCase(ServerType.Multiplayer, ServerState.GameStarted, false, "match", "match", false)]
+		[TestCase(ServerType.Dedicated, ServerState.GameStarted, false, "match", "match", false)]
+		[TestCase(ServerType.Local, ServerState.GameStarted, true, "match", "match", false)]
+		[TestCase(ServerType.Local, ServerState.GameStarted, false, "match", "other", false)]
+		[TestCase(ServerType.Local, ServerState.GameStarted, false, "match", null, false)]
+		[TestCase(ServerType.Local, ServerState.GameStarted, false, null, null, false)]
+		[TestCase(ServerType.Local, ServerState.GameStarted, false, "", "", false)]
+		public void OnlyTheActiveLocalGameCanSeedItsBotRandomStream(ServerType? type, ServerState? state,
+			bool isReplay, string serverGameUid, string worldGameUid, bool expected)
+		{
+			Assert.That(LocalBotSeed.IsActiveLocalWorld(type, state, isReplay, serverGameUid, worldGameUid), Is.EqualTo(expected));
 		}
 
 		[TestCase("0", 0)]

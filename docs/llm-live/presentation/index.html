@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenRA 로컬 LLM 협업 실험</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@6.0.2/dist/reveal.css">
+<style>
+:root { color-scheme: dark; --ink: #f2f6fb; --muted: #afc2d5; --accent: #5de0ed; --line: #34495e; }
+html, body, body.reveal-viewport { margin: 0; background-color: #0c1726; color: var(--ink); }
+.reveal-viewport { --r-background-color: #0c1726; --r-main-color: var(--ink); }
+.reveal .slide-background { background-color: #0c1726; }
+.reveal { color: var(--ink); font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size: 32px; }
+.reveal .slides { text-align: left; }
+.reveal .slides > section { box-sizing: border-box; padding: 38px 52px; height: 720px; }
+h1, h2, h3, p { margin: 0; }
+.reveal h1 { font-size: 66px; line-height: 1.22; font-weight: 760; letter-spacing: -2px; }
+.reveal h2 { font-size: 43px; line-height: 1.3; font-weight: 700; margin-bottom: 30px; letter-spacing: -1px; }
+.reveal h3 { font-size: 29px; font-weight: 700; color: var(--accent); margin-bottom: 13px; }
+.reveal p { line-height: 1.5; margin-bottom: 18px; }
+.reveal strong { color: var(--accent); font-weight: 700; }
+.reveal a { color: var(--accent); text-decoration: none; }
+.kicker { color: var(--accent); font-size: 23px; letter-spacing: 2px; margin-bottom: 30px !important; }
+.lead { font-size: 35px; line-height: 1.45; max-width: 1020px; }
+.small { font-size: 24px; color: var(--muted); line-height: 1.45; }
+.foot { position: absolute; bottom: 38px; left: 52px; right: 52px; font-size: 20px; line-height: 1.4; color: var(--muted); }
+.cover h1 { margin: 45px 0 36px; }
+.cover .lead { max-width: 1060px; }
+.rule { border-top: 2px solid var(--accent); padding-top: 24px; margin-top: 30px; }
+table { width: 100%; border-collapse: collapse; font-size: 27px; line-height: 1.4; }
+th, td { padding: 13px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 700; color: var(--accent); font-size: 23px; }
+code { font-family: Consolas, monospace; font-size: .86em; }
+.pipeline { display: flex; gap: 28px; margin: 30px 0; padding: 0; list-style: none; }
+.pipeline li { flex: 1; border-top: 2px solid var(--accent); padding-top: 14px; font-size: 25px; line-height: 1.4; }
+.pipeline span { display: block; font-size: 18px; color: var(--muted); margin-top: 9px; }
+.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
+.steps li { counter-increment: step; display: flex; gap: 25px; padding: 15px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
+.steps li::before { content: counter(step, decimal-leading-zero); color: var(--accent); font-size: 25px; padding-top: 4px; }
+.steps span { flex: 1; }
+.results { font-size: 23px; }
+.results th { font-size: 21px; }
+.results th, .results td { padding: 9px 10px; }
+.number { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.columns { display: flex; gap: 60px; margin-top: 36px; }
+.columns > div { flex: 1; }
+.statement { font-size: 40px; margin: 26px 0 !important; line-height: 1.45 !important; }
+.links { font-size: 22px; line-height: 1.65; }
+.path { overflow-wrap: anywhere; font-family: Consolas, monospace; font-size: 20px; }
+.sources .rule { margin-top: 16px; padding-top: 14px; }
+.sources .rule .small { font-size: 22px; margin-bottom: 3px; }
+.sources .rule .path { margin-bottom: 11px; }
+.sources .links { margin-top: 14px; }
+.reveal .progress { color: var(--accent); height: 4px; }
+.reveal .controls { color: var(--accent); }
+.reveal .slide-number { color: var(--muted); background: transparent; font-size: 18px; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+<section class="cover">
+<p class="kicker">OPENRA · LOCAL LLM EXPERIMENT</p>
+<h1>실제 게임에서<br>LLM 네 개가 협업할 수 있는가?</h1>
+<p class="lead">경제·생산·전투의 제안을 조정 모델이 선택하고,<br>OpenRA의 실행 결과를 다음 판단에 돌려준다.</p>
+<p class="rule">세 경기에서 협업 실행 확인. <strong>성능 우위는 미확인</strong>.</p>
+<p class="foot">이유빈 · 팀 연구 공유 · 2026.11.29<br><span id="deck-status">통제 실험 결과 집계 전</span></p>
+<aside class="notes">Research requirements: Notion meeting records on 2026-11-04 and 2026-11-14. Current implementation and pilot protocol: tools/llm-live and campaign report.</aside>
+</section>
+<section>
+<h2>네 역할이 같은 게임 상태를 공유한다</h2>
+<table aria-label="Local model roles">
+<thead><tr><th>역할</th><th>로컬 모델</th><th>판단 범위</th></tr></thead>
+<tbody>
+<tr><td>경제</td><td><code>qwen2.5:1.5b</code></td><td>자원 채집과 경제 행동</td></tr>
+<tr><td>생산</td><td><code>qwen3:1.7b</code></td><td>유닛·건물 생산</td></tr>
+<tr><td>전투</td><td><code>llama3.2:3b</code></td><td>이동·공격·방어</td></tr>
+<tr><td>조정</td><td><code>qwen3:4b-instruct</code></td><td>제안 선택과 충돌 점검</td></tr>
+</tbody></table>
+<ol class="pipeline"><li>게임 관측<span>동일한 현재 상태와 행동 메뉴</span></li><li>역할별 제안<span>실제 모델 응답 기록</span></li><li>조정·검사<span>예산·생산 대기열 점검</span></li><li>게임 실행<span>명령과 결과를 연결</span></li></ol>
+<p class="foot">로컬 Ollama 전용 서버 · API 키 불필요 · RTX 4070 SUPER 12 GB · 모델 문맥 길이 4,096 토큰</p>
+<aside class="notes">Sources: tools/llm-live/config.mjs, planning.mjs, coordinator.mjs, Start-Local-Ollama.ps1. Four different weight sets. The current comparison uses a mixed-model team, so agent count is not isolated.</aside>
+</section>
+<section>
+<h2>실패도 다음 판단의 입력으로 돌려준다</h2>
+<ol class="steps">
+<li><span>이전 명령의 <strong>세션·순번·행동</strong>과 게임 기록을 연결한다.</span></li>
+<li><span>접수, 실행, 거절, 생산 대기, 관측된 변화를 구분한다.</span></li>
+<li><span>자원·병력 변화와 거절 이유를 다음 모델 입력에 넣는다.</span></li>
+<li><span>정상 실행이 확인되기 전 실패가 3회 쌓이면 멈춘다.</span></li>
+</ol>
+<p class="small rule" id="feedback-example">실제 첫 시드의 단일 모델: 5·6·7번째 판단에서 생산 대기열 충돌 반복.<br>각 오류를 다음 입력에 전달했고, 실패 누적 3회에서 판단을 중단했다.</p>
+<p class="foot">실패 없는 관측 성공이면 실패 누적을 초기화한다. 대기 상태는 초기화하지 않는다.<br>명령 접수·실행만으로 생산 완료나 공격 성공을 단정하지 않는다.</p>
+<aside class="notes">Sources: tools/llm-live/feedback.mjs, coordinator.mjs and Support/llm-live/runs/cmp-local-feedback-20261129-seed-104729-single/decisions.jsonl. Rounds 5, 6 and 7 failed the same production queue validation. Recorded feedback retained the error, and failure_streak advanced 1, 2, 3 before controller_finished stop_reason failure_limit. A pending result does not reset the streak; observed progress without a failure resets it. This case establishes feedback and stopping behavior, not successful recovery.</aside>
+</section>
+<section>
+<h2>단일 모델과 네 모델의 통제 비교</h2>
+<table aria-label="Paired comparison protocol">
+<tbody>
+<tr><th>단일 시스템</th><td><code>qwen3:4b-instruct</code>가 전체 행동을 선택</td></tr>
+<tr><th>협업 시스템</th><td>세 역할이 제안하고 조정 모델이 선택</td></tr>
+<tr><th>공통 조건</th><td>같은 목표·행동 메뉴·피드백·실패 제한, 같은 맵과 상대</td></tr>
+<tr><th>실험 순서</th><td id="protocol-seeds">3개 시드, 각 시드에서 두 방식 실행. 선행 방식 교대.</td></tr>
+<tr><th>시간 기준</th><td id="protocol-time">9,000 게임 틱까지, 250틱마다 판단 기회</td></tr>
+</tbody></table>
+<p class="small rule">시작 상태·시드·모델·실행 파일을 확인했다. 두 방식 모두 조건을 통과한 시드는 1개다.<br>모델 구성과 호출 수가 달라 <strong>시스템 전체의 비교</strong>로 해석한다.</p>
+<p class="foot">실행 지연 때문에 실제 판단 횟수는 달라질 수 있다. 제한 시점의 미종료 경기는 무승부로 계산하지 않는다.</p>
+<aside class="notes">Source: campaign manifest.json and tools/llm-live/benchmark.mjs. Map llm-cooperation-demo, normal opponent. Shared random seed and normal-bot seed (seed XOR 0x5EED1234) are recorded. Three pairs are a pilot, not a general win-rate estimate.</aside>
+</section>
+<section>
+<h2>같은 시드에서 비교한 실제 결과</h2>
+<table class="results" aria-label="Real campaign results">
+<thead><tr><th>시드</th><th>방식</th><th>결과</th><th>명령 발행 / 거절</th><th>최종 / 새 병력</th><th>P95 응답</th><th>조건 검사</th></tr></thead>
+<tbody id="result-rows"><tr><td colspan="7">결과 보고서 집계 전. 수치와 우열을 아직 제시하지 않는다.</td></tr></tbody>
+</table>
+<p class="small rule" id="result-summary">예정: 세 시드의 단일·협업 실행 6건.</p>
+<p class="foot">단일 모델 2건은 실패 누적으로 조기 중단했다. 미종료는 무승부가 아니다.<br>새 병력은 관측된 개체 수다. 조건 검사 통과는 전략 품질 점수가 아니다.</p>
+<aside class="notes" id="result-source">Source pending: Support/llm-live/comparisons/local-feedback-20261129/report.json. Results are inserted only from the completed report.</aside>
+</section>
+<section>
+<h2>협업 실행과 역할의 기여는 별도 평가한다</h2>
+<table aria-label="Actual multi-model role analysis">
+<thead><tr><th>시드</th><th>경제 대기 / 선택지 있음</th><th>주요 생산 선택</th><th>새 병력 / 벽</th></tr></thead>
+<tbody><tr><td>104729</td><td>29 / 29</td><td>33회 중 벽 28회</td><td>1 / 27</td></tr>
+<tr><td>130363</td><td>36 / 36</td><td>36회 중 보병 34회</td><td>33 / 0</td></tr>
+<tr><td>155921</td><td>29 / 29</td><td>30회 중 보병 26회</td><td>25 / 1</td></tr></tbody>
+</table>
+<p class="small">생산 패턴은 시드마다 달랐다. 경제 모델은 선택지가 있는 94회 모두 대기했다.<br>대기의 적절성은 당시 전력·채집 상태와 함께 검토해야 한다.</p>
+<div class="columns"><div><h3>형식과 계획의 유효성</h3><p class="small">응답 형식 거절 0건. 단일 모델은 51라운드 중 생산 대기열 충돌 14회.</p></div><div><h3>전략 검토</h3><p class="small">경제 역할의 실제 기여는 아직 미확인. 합법적인 벽도 전략 품질 검토가 필요하다.</p></div></div>
+<p class="foot">새 개체는 실제 관측 기준이며 생산 선택 횟수와 다르다.<br>조정 모델은 99회 모두 제안을 전부 채택했다. 선택·거절을 통한 추가 효과는 미확인이다.</p>
+<aside class="notes">Sources: Support/llm-live/comparisons/local-feedback-20261129/report.json and Support/llm-live/tuning-audit-campaign-20261129/summary.json. Economy abstained in 99/99 rounds, including five empty menus. Availability alone does not establish that action was required. Multi-model planning failures: 0/99. Engine order rejections: 4. Combat selected attack-move in 70 available-menu rounds and abstained in 29 empty-menu rounds. Coordinator accepted all offered choices in 99/99 rounds. These facts do not establish a win-rate advantage or useful contributions from every role.</aside>
+</section>
+<section>
+<h2>파인튜닝은 오류 검토 뒤에 결정한다</h2>
+<p class="statement">검토 후보 <strong>295개</strong>,<br>학습 정답으로 승인한 예시는 <strong>0개</strong>다.</p>
+<ol class="steps">
+<li><span>대기열별 선택 구조와 경제·전력 문맥을 먼저 검토한다.</span></li>
+<li><span>여러 경기에서 같은 전략 오류가 반복되면 전문가가 정답을 검토한다.</span></li>
+<li><span>필요할 때 한 역할만 학습하고, 보지 않은 경기에서 원본과 비교한다.</span></li>
+</ol>
+<p class="foot">같은 경기의 인접 라운드를 학습·평가에 나누지 않는다. 미래 결과는 판단 입력에서 제외한다.<br>12 GB GPU의 학습 가능 범위는 별도 측정이 필요하다. 이번 작업에서 학습을 실행하지 않았다.</p>
+<aside class="notes">Sources: docs/llm-live/TUNING-PLAN.md, tuning-audit.mjs. LoRA: https://huggingface.co/docs/peft/v0.22.0/package_reference/lora . SFT data formats: https://huggingface.co/docs/trl/en/sft_trainer . Audit labels prove execution only, never strategic quality.</aside>
+</section>
+<section class="sources">
+<h2>재현 자료와 다음 검증</h2>
+<p class="lead">이번 3쌍은 소규모 파일럿이다.<br>다른 맵·상대·시드로 반복한 뒤 일반화 여부를 판단한다.</p>
+<div class="rule">
+<p class="small">실험 실행</p><p class="path">powershell -File tools/llm-live/Run-Comparison.ps1</p>
+<p class="small">관측 기록과 결과</p><p class="path" id="report-path">Support/llm-live/comparisons/local-feedback-20261129/report.json</p>
+<p class="small">학습 판단과 실행 안내</p><p class="path">docs/llm-live/TUNING-PLAN.md · tools/llm-live/RUNNING.md</p>
+</div>
+<p class="links">11월 4일·14일 팀 회의 &nbsp; <a href="https://revealjs.com/installation/">Reveal.js 공식 안내</a></p>
+<p class="foot">다음 검증: 같은 모델을 반복 사용하는 대조군, 판단 예산을 맞춘 비교, 역할 제거 실험.<br>목표는 실행 가능성 확인을 넘어 어떤 협업 구성이 도움이 되는지 설명하는 것이다.</p>
+<aside class="notes">Experiment commit: 225081328e6125fbe522da6b71d094e56e3ac231. The comparison script defaults are documented in RUNNING.md. Rebuild this deck with node tools/llm-live/build-presentation.mjs CAMPAIGN/report.json OUTPUT_DIRECTORY. Offline runtime is pinned to official Reveal.js 6.0.2, with the MIT license included.</aside>
+</section>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@6.0.2/dist/reveal.js"></script>
+<script>
+const report = /*CAMPAIGN_REPORT*/ null;
+const sourcePath = /*CAMPAIGN_SOURCE*/ "Support/llm-live/comparisons/local-feedback-20261129/report.json";
+const show = value => Number.isFinite(value) ? String(value) : "미확인";
+if (report) {
+  const body = document.getElementById("result-rows");
+  body.replaceChildren();
+  for (const run of report.runs) {
+    const row = document.createElement("tr");
+    const values = [run.seed, run.mode === "multi" ? "협업" : "단일",
+      ({win:"승리",loss:"패배",unfinished:"미종료"})[run.outcome] || "미확인",
+      show(run.issued_orders) + " / " + show(run.order_rejections),
+      show(run.final?.army) + " / " + show(run.observed_new_owned_actors?.army),
+      Number.isFinite(run.latency?.p95_ms) ? (run.latency.p95_ms / 1000).toFixed(1) + "초" : "미확인",
+      run.valid ? "통과" : "미통과"];
+    for (const value of values) { const cell = document.createElement("td"); cell.textContent = value; row.append(cell); }
+    body.append(row);
+  }
+  const valid = report.runs.filter(run => run.valid).length;
+  const pairs = report.protocol.seeds.filter(seed => { const runs = report.runs.filter(run => run.seed === seed); return runs.length === 2 && runs.every(run => run.valid); }).length;
+  document.getElementById("result-summary").textContent = report.runs.length + "건 중 조건 검사 " + valid +
+    "건 통과, 두 방식 모두 통과 " + pairs + "쌍. 미종료 " + report.runs.filter(run => run.outcome === "unfinished").length + "건.";
+  document.getElementById("deck-status").textContent = "실제 캠페인 기록 기준 · 조건 검사 " + valid + "/" + report.runs.length;
+  document.getElementById("protocol-seeds").textContent = report.protocol.seeds.join(", ") + " · 각 시드에서 두 방식 실행, 선행 방식 교대";
+  document.getElementById("protocol-time").textContent = show(report.protocol.max_tick) + " 게임 틱까지, " + show(report.protocol.decision_ticks) + "틱마다 판단 기회";
+  document.getElementById("report-path").textContent = sourcePath;
+  document.getElementById("result-source").textContent = "Source: " + sourcePath + ". Configuration SHA-256: " + report.config_hash;
+}
+Reveal.initialize({ width: 1280, height: 720, margin: 0.04, minScale: 0.2, maxScale: 2,
+  hash: true, controls: true, progress: true, center: false, transition: "none", slideNumber: "c/t",
+  embedded: false, postMessage: false, postMessageEvents: false });
+</script>
+</body></html>
