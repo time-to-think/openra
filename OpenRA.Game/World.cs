@@ -50,6 +50,7 @@ namespace OpenRA
 
 		public readonly MersenneTwister SharedRandom;
 		public readonly MersenneTwister LocalRandom;
+		public readonly int? BotRandomSeed;
 		public LongBitSet<PlayerBitMask> AllPlayersMask = default;
 		public readonly LongBitSet<PlayerBitMask> NoPlayersMask = default;
 
@@ -197,7 +198,9 @@ namespace OpenRA
 			Timestep = ReplayTimestep = GameSpeed.Timestep;
 
 			SharedRandom = new MersenneTwister(orderManager.LobbyInfo.GlobalSettings.RandomSeed);
-			LocalRandom = new MersenneTwister();
+			var requestedSeed = type == WorldType.Regular ? Game.LocalBotRandomSeed : null;
+			BotRandomSeed = requestedSeed.HasValue ? LocalBotSeed.DeriveBotSeed(requestedSeed.Value) : null;
+			LocalRandom = BotRandomSeed.HasValue ? new MersenneTwister(BotRandomSeed.Value) : new MersenneTwister();
 
 			var worldActorType = type == WorldType.Editor ? SystemActors.EditorWorld : SystemActors.World;
 			WorldActor = CreateActor(worldActorType.ToString(), []);

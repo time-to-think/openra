@@ -3,7 +3,15 @@ export const roles = {
   production: { name: '생산' },
   combat: { name: '전투' },
   coordinator: { name: '조정 모델' },
+  baseline: { name: '단독 모델' },
 };
+export function runMode(events) {
+  const index = events.findLastIndex(item => item.event === 'controller_started');
+  const current = events.slice(Math.max(0, index));
+  const start = current.find(item => item.event === 'controller_started');
+  if (start?.mode) return start.mode === 'single' ? 'single' : 'multi';
+  return start?.roles?.baseline || current.some(item => ['baseline_response', 'baseline_decision'].includes(item.event)) ? 'single' : 'multi';
+}
 export function modelNames(events) {
   const index = events.findLastIndex(item => item.event === 'controller_started');
   const current = events.slice(Math.max(0, index));
@@ -12,7 +20,8 @@ export function modelNames(events) {
   for (const role of Object.keys(roles))
     if (typeof configured[role] === 'string' && configured[role]) models[role] = configured[role];
   for (const event of current) {
-    const role = event.role || (['coordinator_response', 'coordinator_decision'].includes(event.event) ? 'coordinator' : null);
+    const role = event.role || (['coordinator_response', 'coordinator_decision'].includes(event.event) ? 'coordinator' :
+      ['baseline_response', 'baseline_decision'].includes(event.event) ? 'baseline' : null);
     if (Object.hasOwn(roles, role) && typeof event.model === 'string' && event.model)
       models[role] = event.model;
   }
@@ -55,6 +64,8 @@ export function roundStatus(events, evidence, truncated = false) {
   if (command && !command.actions?.length) return ['행동 대기', ''];
   if (command && evidence.some(item => item.sequence === command.sequence && item.event === 'order_issued')) return ['명령 발행됨', 'good'];
   if (command) return [truncated ? '처리 기록 없음' : '게임 반영 대기', ''];
+  if (events.some(item => item.event === 'baseline_decision')) return ['단독 판단 완료', ''];
+  if (events.some(item => item.event === 'baseline_response')) return ['실행 검증 중', ''];
   if (events.some(item => item.event === 'coordinator_decision')) return ['조정 완료', ''];
   if (events.filter(item => item.event === 'specialist_proposal').length === 3) return ['조정 모델 판단 중', ''];
   return ['모델 응답 중', ''];

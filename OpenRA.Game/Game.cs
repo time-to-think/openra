@@ -49,6 +49,7 @@ namespace OpenRA
 
 		internal static OrderManager OrderManager;
 		static Server.Server server;
+		internal static int? LocalBotRandomSeed => LocalBotSeed.Read(server?.Type == ServerType.Local);
 
 		public static MersenneTwister CosmeticRandom = new(); // not synced
 

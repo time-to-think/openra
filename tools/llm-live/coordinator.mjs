@@ -2,23 +2,20 @@ import { readFile, writeFile, rename, appendFile, mkdir, stat } from 'node:fs/pr
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { configuration } from './config.mjs';
-import { askModel } from './ollama.mjs';
-import { makeCandidates, compactState, selectCandidates, validatePlan } from './candidates.mjs';
-import { specialistPrompt, coordinatorPrompt, roleInput } from './prompts.mjs';
+import { makeCandidates, compactState, validatePlan } from './candidates.mjs';
+import { planRound } from './planning.mjs';
+import { buildFeedback, advanceFailureStreak, readEvidenceTail } from './feedback.mjs';
 
-function choiceSchema(candidates, limit) {
-  const ids = [...new Set(candidates.map(item => item.id))];
+export function feedbackForModel(feedback) {
   return {
-    type: 'object', additionalProperties: false, required: ['choices', 'summary'],
-    properties: {
-      choices: { type: 'array', minItems: 0, maxItems: Math.min(limit, ids.length),
-        uniqueItems: true, items: { type: 'string', ...(ids.length ? { enum: ids } : {}) } },
-      summary: { type: 'string', maxLength: 512 },
-    },
+    acknowledgement: feedback.acknowledgement, failure: feedback.failure,
+    state_changes: feedback.state_changes, notes: feedback.notes,
+    actions: feedback.actions.map(({ action, status, reason, observed }) => ({
+      kind: action.kind, unit_type: action.unit_type, status, reason,
+      observations: Object.fromEntries(Object.entries(observed || {}).map(([key, ids]) => [key, ids.length])),
+    })),
   };
 }
-const emptyMenuInstruction = ' The current menu is empty. Return choices: [] and explain why you are waiting. ' +
-  'Do not reuse candidate IDs from previous rounds.';
 const config = configuration();
 const playerDirectory = path.join(config.directory, 'Llm');
 const statePath = path.join(playerDirectory, 'state.json');
@@ -41,7 +38,8 @@ let state;
 const waitingSince = Date.now();
 await log('controller_started', {
   roles: Object.fromEntries(Object.entries(config.roles).map(([role, spec]) => [role, spec.model])),
-  max_seconds: config.seconds, execution_mode: config.execution_mode,
+  max_seconds: config.seconds, execution_mode: config.execution_mode, mode: config.mode,
+  seed: config.seed, max_tick: config.max_tick, decision_ticks: config.decision_ticks, failure_limit: config.failure_limit,
   endpoints: Object.fromEntries(Object.entries(config.roles).map(([role, spec]) => [role, spec.url])),
 });
 while (!state && !stopped && Date.now() - waitingSince < 120000) {
@@ -53,81 +51,59 @@ if (!state) {
 } else {
   const session = state.session_id;
   let sequence = state.last_sequence || 0;
-  let round = 0, previous = null, successful = 0, pendingSince = 0;
+  let round = 0, previous = null, successful = 0, pendingSince = 0, nextTick = 1;
+  let lastCommand = null, commandState = null, lastError = null, streak = null, stopReason = 'time_limit';
   const deadline = Date.now() + config.seconds * 1000;
-  await log('game_connected', { session_id: session, state: compactState(state) });
+  await log('game_connected', { session_id: session, state: compactState(state), random_seed: state.random_seed,
+    bot_random_seed: state.bot_random_seed });
+  if (config.seed !== null && (state.random_seed !== config.seed || state.bot_random_seed !== (config.seed ^ 0x5EED1234)))
+    throw new Error('Game RNG seeds do not match the comparison request.');
+  const feedback = async latest => {
+    const tail = await readEvidenceTail(path.join(playerDirectory, 'evidence.jsonl'), { session });
+    const result = buildFeedback({ session, sequence, command: lastCommand, before: commandState,
+      after: latest, events: tail.events, controllerError: lastError?.message });
+    result.evidence_truncated = tail.truncated;
+    result.evidence_unavailable = tail.unavailable;
+    streak = advanceFailureStreak(streak, result, lastError ? 'error:' + lastError.round : 'command:' + sequence, config.failure_limit);
+    previous = { ...(previous || {}), feedback: feedbackForModel(result), consecutive_failures: streak.count };
+    await log('feedback_recorded', { round, session_id: session, feedback: result, failure_streak: streak.count });
+    return result;
+  };
   while (!stopped && Date.now() < deadline) {
     try {
       state = await readState();
       if (state.session_id !== session) throw new Error('Game session changed; restart controller.');
       if (state.game_over || ['Won', 'Lost'].includes(state.win_state)) {
         await log('game_ended', { tick: state.tick, win_state: state.win_state });
-        break;
+        stopReason = 'game_ended'; break;
       }
+      if (config.max_tick && state.tick >= config.max_tick) { stopReason = 'tick_limit'; break; }
+      if (config.decision_ticks && state.tick < nextTick) { await delay(100); continue; }
       if ((state.last_sequence || 0) < sequence && pendingSince) {
         if (Date.now() - pendingSince < 15000) { await delay(500); continue; }
         await log('ack_timeout', { session_id: session, sequence, tick: state.tick });
+        lastError = { round, message: 'ack_timeout: previous command was not acknowledged' };
       }
       pendingSince = 0;
+      if (lastCommand || lastError) await feedback(state);
+      if (streak?.stop) { stopReason = 'failure_limit'; break; }
       round++;
-      const observed = compactState(state);
-      const menus = makeCandidates(state);
-      await log('round_started', { round, session_id: session, state: observed, menus });
-      const currentRound = round;
-      const results = await Promise.allSettled(Object.entries(menus).map(async ([role, menu]) => {
-        const limit = role === 'production' ? 2 : 1;
-        const prompt = specialistPrompt(role) + (menu.length ? '' : emptyMenuInstruction);
-        const result = await askModel(config.roles[role], prompt,
-          roleInput(observed, menu, previous), config.timeout, choiceSchema(menu, limit));
-        let selected;
-        try { selected = selectCandidates(result.answer, menu, limit); }
-        catch (error) {
-          await log('model_response_rejected', { round: currentRound, session_id: session,
-            role, model: result.model, raw: result.raw, error: error.message });
-          throw error;
-        }
-        const proposal = { role, ...result, selected };
-        await log('specialist_proposal', { round: currentRound, session_id: session, ...proposal });
-        return proposal;
-      }));
-      const failed = results.filter(result => result.status === 'rejected');
-      if (failed.length) throw new Error(failed.map(result => result.reason.message).join('; '));
-      const proposals = results.map(result => result.value);
-      const offered = proposals.flatMap(p => p.selected);
-      const input = JSON.stringify({
-        game: observed, proposals: proposals.map(p => ({
-          role: p.role, model: p.model, summary: p.answer.summary, selected: p.selected,
-        })), previous,
-      });
-      const finalPrompt = coordinatorPrompt + (offered.length ? '' : emptyMenuInstruction);
-      const decision = await askModel(config.roles.coordinator, finalPrompt, input,
-        config.timeout, choiceSchema(offered, 4));
-      await log('coordinator_response', { round, session_id: session, ...decision });
-      let selected;
-      try { selected = selectCandidates(decision.answer, offered, 4); }
-      catch (error) {
-        await log('model_response_rejected', { round, session_id: session,
-          role: 'coordinator', model: decision.model, raw: decision.raw, error: error.message });
-        throw error;
-      }
+      const observed = compactState(state), menus = makeCandidates(state);
+      await log('round_started', { round, session_id: session, state: observed, menus, previous });
+      const roundLog = (event, fields) => log(event, { round, session_id: session, ...fields });
+      const plan = await planRound(config, observed, menus, previous, roundLog);
       const latest = await readState();
       if (latest.session_id !== session) throw new Error('Session changed during inference.');
-      if (latest.game_over || ['Won', 'Lost'].includes(latest.win_state)) break;
+      if (latest.game_over || ['Won', 'Lost'].includes(latest.win_state)) { stopReason = 'game_ended'; break; }
+      if (config.max_tick && latest.tick >= config.max_tick) { stopReason = 'tick_limit'; break; }
       if (latest.tick - state.tick > 2250) throw new Error('Model decision exceeded allowed state age.');
-      validatePlan(selected, latest.cash);
-      const nextSequence = sequence + 1;
-      const collaboration = proposals.map(p => ({
-        role: p.role, model: p.model, summary: p.answer.summary,
-      }));
-      collaboration.push({
-        role: 'coordinator', model: decision.model, summary: decision.answer.summary,
-      });
+      validatePlan(plan.selected, latest.cash);
       const command = {
-        version: 1, session_id: session, observed_tick: state.tick, sequence: nextSequence,
-        actions: selected.map(p => p.action), collaboration,
+        version: 1, session_id: session, observed_tick: state.tick, sequence: sequence + 1,
+        actions: plan.selected.map(item => item.action), collaboration: plan.collaboration,
       };
-      await log('coordinator_decision', {
-        round, sequence: nextSequence, session_id: session, ...decision, selected,
+      await log(config.mode === 'single' ? 'baseline_decision' : 'coordinator_decision', {
+        round, sequence: command.sequence, session_id: session, ...plan.decision, selected: plan.selected,
         observed_tick: state.tick, decision_tick: latest.tick,
       });
       const temporary = path.join(playerDirectory, 'command.pending.json');
@@ -136,17 +112,25 @@ if (!state) {
         try { await rename(temporary, path.join(playerDirectory, 'command.json')); break; }
         catch (error) { if (attempt >= 4) throw error; await delay(100); }
       }
-      sequence = nextSequence;
+      sequence = command.sequence;
       pendingSince = Date.now();
+      lastCommand = command; commandState = state; lastError = null;
       await log('command_written', { round, ...command });
-      previous = { round, summary: decision.answer.summary, actions: command.actions };
+      previous = { round, summary: plan.decision.answer.summary, actions: command.actions };
       successful++;
     } catch (error) {
+      lastError = { round, message: error.message };
       await log('round_failed', { round, session_id: session, error: error.message });
-      if (/session changed/i.test(error.message)) break;
+      await feedback(state);
+      if (/session changed/i.test(error.message)) { stopReason = 'session_changed'; break; }
+      if (streak.stop) { stopReason = 'failure_limit'; break; }
     }
-    await delay(Math.min(config.interval * 1000, Math.max(0, deadline - Date.now())));
+    if (config.decision_ticks) nextTick = (Math.floor(state.tick / config.decision_ticks) + 1) * config.decision_ticks;
+    else await delay(Math.min(config.interval * 1000, Math.max(0, deadline - Date.now())));
   }
-  await log('controller_finished', { rounds: round, successful_rounds: successful, sequence });
-  if (!successful) process.exitCode = 1;
+  if (stopped) stopReason = 'interrupted';
+  try { await feedback(await readState()); } catch {}
+  await log('controller_finished', { rounds: round, successful_rounds: successful, sequence, stop_reason: stopReason,
+    final_tick: state.tick, failure_streak: streak?.count || 0 });
+  if (!successful || ['failure_limit', 'session_changed'].includes(stopReason)) process.exitCode = 1;
 }

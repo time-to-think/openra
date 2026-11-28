@@ -82,6 +82,8 @@ namespace OpenRA.Mods.Common.Traits
 				session_id = sessionId,
 				player = player.InternalName,
 				tick = world.WorldTick,
+				random_seed = world.LobbyInfo.GlobalSettings.RandomSeed,
+				bot_random_seed = world.BotRandomSeed,
 				cash = resources.GetCashAndResources(),
 				power = new { provided = power?.PowerProvided ?? 0, drained = power?.PowerDrained ?? 0 },
 				map = new

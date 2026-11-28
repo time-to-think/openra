@@ -3,7 +3,8 @@ param(
     [string]$RunDirectory,
     [string]$DotnetPath,
     [switch]$Build,
-    [switch]$ShowGame
+    [switch]$ShowGame,
+    [Nullable[int]]$Seed
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
@@ -55,14 +56,21 @@ $arguments = @(
     'Debug.SyncCheckBotModuleCode=True'
 )
 $windowStyle = if ($ShowGame) { 'Normal' } else { 'Hidden' }
-$process = Start-Process -FilePath $DotnetPath -ArgumentList $arguments -WorkingDirectory $repoRoot `
-    -WindowStyle $windowStyle -PassThru -RedirectStandardOutput (Join-Path $RunDirectory 'game.stdout.log') `
-    -RedirectStandardError (Join-Path $RunDirectory 'game.stderr.log')
+$previousSeed = $env:OPENRA_LLM_SEED
+try {
+    $env:OPENRA_LLM_SEED = if ($null -ne $Seed) { $Seed.ToString([Globalization.CultureInfo]::InvariantCulture) } else { $null }
+    $process = Start-Process -FilePath $DotnetPath -ArgumentList $arguments -WorkingDirectory $repoRoot `
+        -WindowStyle $windowStyle -PassThru -RedirectStandardOutput (Join-Path $RunDirectory 'game.stdout.log') `
+        -RedirectStandardError (Join-Path $RunDirectory 'game.stderr.log')
+}
+finally { $env:OPENRA_LLM_SEED = $previousSeed }
 $metadata = [ordered]@{
     started_at = [DateTime]::UtcNow.ToString('o')
     game_pid = $process.Id
     show_game = [bool]$ShowGame
     map = 'llm-cooperation-demo'
+    requested_seed = $Seed
+    requested_bot_seed = $(if ($null -ne $Seed) { [int]($Seed -bxor 0x5EED1234) } else { $null })
     llm_player = 'Llm'
     bridge_directory = $BridgeDirectory
     run_directory = $RunDirectory

@@ -17,7 +17,7 @@ function message(role, event, heading, model) {
   const header = node('div', 'message-head');
   const identity = node('div', 'identity');
   identity.append(node('span', 'role-name', heading || roles[role]?.name || '게임'));
-  identity.append(node('span', 'direction', role === 'coordinator' ? '조정 모델 → 게임' : '전문 모델 → 조정 모델'));
+  identity.append(node('span', 'direction', role === 'baseline' ? '단독 모델 → 게임' : role === 'coordinator' ? '조정 모델 → 게임' : '전문 모델 → 조정 모델'));
   const name = event?.model || model;
   if (name) identity.append(node('span', 'model', name));
   header.append(identity, node('span', 'time', time(event?.time)));
@@ -35,50 +35,71 @@ function chips(card, selected, accepted, label) {
   }
   card.append(list);
 }
-export function renderMessages(container, events, evidence, round, truncated = false, models = {}) {
+export function renderMessages(container, events, evidence, round, truncated = false, models = {}, mode = 'multi') {
   const open = new Set([...container.querySelectorAll('details[open]')].map(item => item.dataset.key));
   const fragment = document.createDocumentFragment();
   const proposals = events.filter(item => item.event === 'specialist_proposal');
-  const decision = events.findLast(item => item.event === 'coordinator_decision');
-  const response = decision || events.findLast(item => item.event === 'coordinator_response');
+  const single = mode === 'single' || events.some(item => ['baseline_response', 'baseline_decision'].includes(item.event));
+  const decision = events.findLast(item => item.event === (single ? 'baseline_decision' : 'coordinator_decision'));
+  const response = decision || events.findLast(item => item.event === (single ? 'baseline_response' : 'coordinator_response'));
   const accepted = decision ? new Set(decision.selected?.map(item => item.id)) : null;
   const failure = events.findLast(item => item.event === 'round_failed');
-  for (const role of ['economy', 'production', 'combat']) {
-    const proposal = proposals.findLast(item => item.role === role);
-    const rejected = events.findLast(item => item.event === 'model_response_rejected' && item.role === role);
-    const card = message(role, proposal || rejected, roles[role].name, models[role]);
-    if (proposal) {
-      card.append(node('p', 'summary', proposal.answer?.summary || '설명이 없는 응답입니다.'));
-      chips(card, proposal.selected, accepted);
-      if (!proposal.selected?.length) card.append(node('p', 'minor', '이번 회차에는 행동을 제안하지 않았습니다.'));
-      card.append(node('p', 'minor', `응답 ${((proposal.milliseconds || 0) / 1000).toFixed(1)}초 · 설명 원문`));
-      card.append(rawDetails(proposal.raw, round + role));
+  if (single) {
+    const rejected = events.findLast(item => item.event === 'model_response_rejected' && item.role === 'baseline');
+    const card = message('baseline', response || rejected, roles.baseline.name, models.baseline);
+    if (response) {
+      card.append(node('p', 'summary', response.answer?.summary || '응답 내용을 확인하세요.'));
+      if (decision) chips(card, decision.selected, null, '선택');
+      if (decision && !decision.selected?.length) card.append(node('p', 'minor', '이번 회차에는 추가 행동 없이 대기하기로 했습니다.'));
+      if (!decision) card.append(node('p', 'minor', failure ? '검증을 통과하지 못해 이 계획을 실행하지 않았습니다.' : '응답의 실행 가능 여부를 검증하고 있습니다.'));
+      card.append(node('p', 'minor', '응답 ' + ((response.milliseconds || 0) / 1000).toFixed(1) + '초 · 설명 원문'));
+      card.append(rawDetails(response.raw, round + 'baseline'));
     } else if (rejected) {
       card.classList.add('error');
-      card.append(node('p', 'summary', errorLabel(rejected.error)));
-      card.append(rawDetails(rejected.raw, round + role));
+      card.append(node('p', 'summary', errorLabel(rejected.error)), rawDetails(rejected.raw, round + 'baseline-rejected'));
     } else {
       card.classList.add('waiting');
-      card.append(node('p', 'summary', failure ? '이 회차에서 유효한 응답을 받지 못했습니다.' : `${models[role] || roles[role].name + ' 모델'}의 제안을 기다리고 있습니다…`));
+      card.append(node('p', 'summary', failure ? '이 회차에서 유효한 판단을 받지 못했습니다.' : (models.baseline || '단독 모델') + '이 경제·생산·전투 행동을 선택하고 있습니다…'));
     }
     fragment.append(card);
-  }
-  const rejectedCoordinator = events.findLast(item => item.event === 'model_response_rejected' && item.role === 'coordinator');
-  const coordinator = message('coordinator', response || rejectedCoordinator, roles.coordinator.name, models.coordinator);
-  if (response) {
-    coordinator.append(node('p', 'summary', response.answer?.summary || '응답 내용을 확인하세요.'));
-    if (decision) chips(coordinator, decision.selected, null, '선택');
-    if (!decision) coordinator.append(node('p', 'minor', failure ? '검증을 통과하지 못해 이 계획을 실행하지 않았습니다.' : '응답을 확인하고 실행 가능 여부를 검증하고 있습니다.'));
-    coordinator.append(rawDetails(response.raw, round + 'coordinator'));
   } else {
-    coordinator.classList.add('waiting');
-    coordinator.append(node('p', 'summary', failure ? '이번 회차는 실행 전 보류되었습니다.' : proposals.length < 3 ? '세 전문 모델의 제안이 모이면 조정을 시작합니다.' : '세 제안을 비교하고 자원·생산 대기열의 충돌을 조정하고 있습니다…'));
+    for (const role of ['economy', 'production', 'combat']) {
+      const proposal = proposals.findLast(item => item.role === role);
+      const rejected = events.findLast(item => item.event === 'model_response_rejected' && item.role === role);
+      const card = message(role, proposal || rejected, roles[role].name, models[role]);
+      if (proposal) {
+        card.append(node('p', 'summary', proposal.answer?.summary || '설명이 없는 응답입니다.'));
+        chips(card, proposal.selected, accepted);
+        if (!proposal.selected?.length) card.append(node('p', 'minor', '이번 회차에는 행동을 제안하지 않았습니다.'));
+        card.append(node('p', 'minor', `응답 ${((proposal.milliseconds || 0) / 1000).toFixed(1)}초 · 설명 원문`));
+        card.append(rawDetails(proposal.raw, round + role));
+      } else if (rejected) {
+        card.classList.add('error');
+        card.append(node('p', 'summary', errorLabel(rejected.error)));
+        card.append(rawDetails(rejected.raw, round + role));
+      } else {
+        card.classList.add('waiting');
+        card.append(node('p', 'summary', failure ? '이 회차에서 유효한 응답을 받지 못했습니다.' : `${models[role] || roles[role].name + ' 모델'}의 제안을 기다리고 있습니다…`));
+      }
+      fragment.append(card);
+    }
+    const rejectedCoordinator = events.findLast(item => item.event === 'model_response_rejected' && item.role === 'coordinator');
+    const coordinator = message('coordinator', response || rejectedCoordinator, roles.coordinator.name, models.coordinator);
+    if (response) {
+      coordinator.append(node('p', 'summary', response.answer?.summary || '응답 내용을 확인하세요.'));
+      if (decision) chips(coordinator, decision.selected, null, '선택');
+      if (!decision) coordinator.append(node('p', 'minor', failure ? '검증을 통과하지 못해 이 계획을 실행하지 않았습니다.' : '응답을 확인하고 실행 가능 여부를 검증하고 있습니다.'));
+      coordinator.append(rawDetails(response.raw, round + 'coordinator'));
+    } else {
+      coordinator.classList.add('waiting');
+      coordinator.append(node('p', 'summary', failure ? '이번 회차는 실행 전 보류되었습니다.' : proposals.length < 3 ? '세 전문 모델의 제안이 모이면 조정을 시작합니다.' : '세 제안을 비교하고 자원·생산 대기열의 충돌을 조정하고 있습니다…'));
+    }
+    if (proposals.length) coordinator.append(rawDetails(proposals.map(item => ({
+      role: item.role, model: item.model, summary: item.answer?.summary, selected: item.selected,
+    })), round + 'input', '조정 모델에 전달하는 제안 보기'));
+    if (rejectedCoordinator && !response) coordinator.append(rawDetails(rejectedCoordinator.raw, round + 'rejected'));
+    fragment.append(coordinator);
   }
-  if (proposals.length) coordinator.append(rawDetails(proposals.map(item => ({
-    role: item.role, model: item.model, summary: item.answer?.summary, selected: item.selected,
-  })), round + 'input', '조정 모델에 전달하는 제안 보기'));
-  if (rejectedCoordinator && !response) coordinator.append(rawDetails(rejectedCoordinator.raw, round + 'rejected'));
-  fragment.append(coordinator);
   const command = events.findLast(item => item.event === 'command_written');
   if (command) {
     const related = evidence.filter(item => item.sequence === command.sequence);
