@@ -16,7 +16,7 @@ namespace OpenRA
 	public sealed record MatchPlayerResult(string Slot, string BotType, string Faction, string Outcome);
 
 	public sealed record MatchResult(string Map, int Seed, MatchPlayerResult[] Players, string EndReason,
-		int WorldTicks, double WallSeconds, int SyncHash)
+		int WorldTicks, double WallSeconds, int SyncHash, double ServerWaitSeconds = 0)
 	{
 		public double TicksPerSecond => WorldTicks / WallSeconds;
 

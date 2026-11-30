@@ -642,7 +642,8 @@ namespace OpenRA
 
 				using (var sample = new PerfSample("tick_time"))
 				{
-					orderManager.LastTickTime.AdvanceTickTime(tick);
+					if (scriptedMatch?.Unthrottled != true || world?.Type != WorldType.Regular)
+						orderManager.LastTickTime.AdvanceTickTime(tick);
 
 					Sound.Tick();
 
@@ -655,19 +656,33 @@ namespace OpenRA
 						return;
 					}
 
-					if (orderManager.TryTick())
+					var measuring = scriptedMatch != null && world.Type == WorldType.Regular &&
+						(scriptedMatch.ResultFile != null || scriptedMatch.MaxTicks != null);
+					if (measuring)
+						MatchTimer.Start();
+
+					var advanced = orderManager.TryTick();
+					if (measuring && scriptedMatch.Unthrottled)
+					{
+						if (advanced)
+							ServerWait.Stop();
+						else
+							ServerWait.Start();
+					}
+
+					if (advanced)
 					{
 						Sync.RunUnsynced(world, () => world.OrderGenerator.Tick(world));
 
 						world.Tick();
-						if (scriptedMatch != null && world.Type == WorldType.Regular)
+						if (measuring)
 							CheckMatchResult(world);
 
 						PerfHistory.Tick(!world.Paused);
 					}
 
 					// Wait until we have done our first world Tick before TickRendering
-					if (orderManager.LocalFrameNumber > 0)
+					if (orderManager.LocalFrameNumber > 0 && (advanced || scriptedMatch?.Unthrottled != true))
 						Sync.RunUnsynced(world, () => world.TickRender(worldRenderer));
 				}
 
@@ -1009,8 +1024,8 @@ namespace OpenRA
 		}
 
 		static LaunchArguments scriptedMatch;
-		internal static int? ScriptedSeed => scriptedMatch?.Seed;
 		static readonly Stopwatch MatchTimer = new();
+		static readonly Stopwatch ServerWait = new();
 
 		public static void LoadMap(string launchMap, LaunchArguments launch = null)
 		{
@@ -1020,40 +1035,16 @@ namespace OpenRA
 
 			launch ??= new LaunchArguments(null);
 
-			var orders = new List<Order>();
-			if (launch.Spectate)
-				orders.Add(Order.Command("spectate"));
-
-			var slots = new HashSet<string>();
-			if (launch.Bots != null)
-				foreach (var assignment in launch.Bots.Split(','))
-				{
-					var pair = assignment.Split(':');
-					if (pair.Length != 2 || !map.Players.Players.TryGetValue(pair[0], out var slot) ||
-						!slot.Playable || !slot.AllowBots || !slots.Add(pair[0]))
-						throw new ArgumentException($"Invalid bot slot assignment '{assignment}'.");
-
-					if (!map.PlayerActorInfo.TraitInfos<Traits.IBotInfo>().Any(bot => bot.Type == pair[1]))
-						throw new ArgumentException($"Unknown bot type '{pair[1]}'.");
-
-					orders.Add(Order.Command($"slot_bot {pair[0]} 0 {pair[1]}"));
-				}
-
-			orders.Add(Order.Command($"option gamespeed {launch.GameSpeed ?? "default"}"));
-			orders.Add(Order.Command($"state {Session.ClientState.Ready}"));
-			if (launch.Spectate)
-				orders.Add(Order.Command("startgame"));
-
+			var orders = ScriptedLobby.BuildOrders(map, launch, 0);
 			MatchTimer.Reset();
+			ServerWait.Reset();
 			scriptedMatch = launch;
 			CreateAndStartLocalServer(map.Uid, orders, launch.Seed);
 		}
 
 		static void CheckMatchResult(World world)
 		{
-			MatchTimer.Start();
-			if ((scriptedMatch.ResultFile == null && scriptedMatch.MaxTicks == null) ||
-				(!world.IsGameOver && !(world.WorldTick >= scriptedMatch.MaxTicks)))
+			if (!world.IsGameOver && !(world.WorldTick >= scriptedMatch.MaxTicks))
 				return;
 
 			var seconds = MatchTimer.Elapsed.TotalSeconds;
@@ -1063,7 +1054,7 @@ namespace OpenRA
 					p.PlayerReference.Name, p.BotType, p.Faction.InternalName,
 					p.WinState == WinState.Undefined ? "undecided" : p.WinState.ToString().ToLowerInvariant()));
 				var result = new MatchResult(world.Map.Uid, OrderManager.LobbyInfo.GlobalSettings.RandomSeed,
-					players.ToArray(), world.IsGameOver ? "gameover" : "timeout", world.WorldTick, seconds, world.SyncHash());
+					players.ToArray(), world.IsGameOver ? "gameover" : "timeout", world.WorldTick, seconds, world.SyncHash(), ServerWait.Elapsed.TotalSeconds);
 				File.WriteAllText(scriptedMatch.ResultFile, result.Serialize());
 			}
 
