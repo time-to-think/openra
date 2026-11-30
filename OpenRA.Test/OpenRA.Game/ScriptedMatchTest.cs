@@ -17,6 +17,17 @@ namespace OpenRA.Test
 			Assert.Throws<ArgumentException>(() => new LaunchArguments(new Arguments("Launch.MaxTicks=0")));
 		}
 
+		[TestCase("Multi1:rush", "Invalid bot slot")]
+		[TestCase("Multi0:unknown", "Unknown bot type")]
+		[TestCase("Multi0:rush,Multi0:rush", "Invalid bot slot")]
+		[TestCase("Multi0", "Invalid bot slot")]
+		public void RejectsInvalidBotAssignments(string bots, string error)
+		{
+			var launch = new LaunchArguments(new Arguments($"Launch.Bots={bots}"));
+			var exception = Assert.Throws<ArgumentException>(() => ScriptedLobby.BuildOrders(launch, 0, ["Multi0"], ["rush"]));
+			Assert.That(exception.Message, Does.Contain(error));
+		}
+
 		[Test]
 		public void SerializesMatchResult()
 		{

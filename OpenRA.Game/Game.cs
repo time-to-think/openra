@@ -675,6 +675,12 @@ namespace OpenRA
 						Sync.RunUnsynced(world, () => world.OrderGenerator.Tick(world));
 
 						world.Tick();
+						if (syncTrace != null && world.Type == WorldType.Regular && lastTracedTick != world.WorldTick)
+						{
+							syncTrace.WriteLine(FormattableString.Invariant($"{world.WorldTick},{world.SyncHash()}"));
+							lastTracedTick = world.WorldTick;
+						}
+
 						if (measuring)
 							CheckMatchResult(world);
 
@@ -935,6 +941,8 @@ namespace OpenRA
 			{
 				// Ensure that the active replay is properly saved
 				OrderManager?.Dispose();
+				syncTrace?.Dispose();
+				syncTrace = null;
 			}
 
 			worldRenderer?.Dispose();
@@ -956,6 +964,8 @@ namespace OpenRA
 
 		public static void Disconnect()
 		{
+			syncTrace?.Dispose();
+			syncTrace = null;
 			scriptedMatch = null;
 			OrderManager.World?.TraitDict.PrintReport();
 
@@ -1024,6 +1034,12 @@ namespace OpenRA
 		}
 
 		static LaunchArguments scriptedMatch;
+		public static bool IsSeededUnthrottledMatch(World world) =>
+			scriptedMatch?.Seed != null && scriptedMatch.Unthrottled && world.Type == WorldType.Regular && IsCurrentWorld(world);
+
+		internal static int? ScriptedSeed => scriptedMatch?.Seed;
+		static StreamWriter syncTrace;
+		static int lastTracedTick;
 		static readonly Stopwatch MatchTimer = new();
 		static readonly Stopwatch ServerWait = new();
 
@@ -1035,10 +1051,18 @@ namespace OpenRA
 
 			launch ??= new LaunchArguments(null);
 
-			var orders = ScriptedLobby.BuildOrders(map, launch, 0);
+			var orders = ScriptedLobby.BuildOrders(launch, 0,
+				map.Players.Players.Values.Where(p => p.Playable && p.AllowBots).Select(p => p.Name),
+				map.PlayerActorInfo.TraitInfos<Traits.IBotInfo>().Select(b => b.Type));
 			MatchTimer.Reset();
 			ServerWait.Reset();
 			scriptedMatch = launch;
+			if (launch.SyncTrace != null)
+			{
+				lastTracedTick = 0;
+				syncTrace = new StreamWriter(launch.SyncTrace, append: true);
+			}
+
 			CreateAndStartLocalServer(map.Uid, orders, launch.Seed);
 		}
 

@@ -18,7 +18,7 @@ namespace OpenRA
 {
 	static class ScriptedLobby
 	{
-		public static List<Order> BuildOrders(MapPreview map, LaunchArguments launch, int controller)
+		public static List<Order> BuildOrders(LaunchArguments launch, int controller, IEnumerable<string> botSlots, IEnumerable<string> botTypes)
 		{
 			var orders = new List<Order>();
 			if (launch.Spectate)
@@ -29,11 +29,10 @@ namespace OpenRA
 				foreach (var assignment in launch.Bots.Split(','))
 				{
 					var pair = assignment.Split(':');
-					if (pair.Length != 2 || !map.Players.Players.TryGetValue(pair[0], out var slot) ||
-						!slot.Playable || !slot.AllowBots || !slots.Add(pair[0]))
+					if (pair.Length != 2 || !botSlots.Contains(pair[0]) || !slots.Add(pair[0]))
 						throw new ArgumentException($"Invalid bot slot assignment '{assignment}'.");
 
-					if (!map.PlayerActorInfo.TraitInfos<Traits.IBotInfo>().Any(bot => bot.Type == pair[1]))
+					if (!botTypes.Contains(pair[1]))
 						throw new ArgumentException($"Unknown bot type '{pair[1]}'.");
 
 					orders.Add(Order.Command($"slot_bot {pair[0]} {controller} {pair[1]}"));

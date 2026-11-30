@@ -52,6 +52,9 @@ namespace OpenRA
 		[Desc("Advance match ticks as quickly as possible.")]
 		public bool Unthrottled;
 
+		[Desc("Append the world tick and sync hash to a CSV file after each match tick.")]
+		public string SyncTrace;
+
 		public LaunchArguments(Arguments args)
 		{
 			if (args == null)
