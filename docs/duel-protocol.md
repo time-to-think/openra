@@ -2,7 +2,7 @@
 
 A scripted Red Alert duel can select the `external` bot for either or both map slots. The trainer listens on IPv4 loopback before starting OpenRA. OpenRA opens a TCP connection for each external slot and keeps it through successive episodes in the same process. For two external slots, the trainer must serve both connections independently so the game loop can synchronously query each policy.
 
-The 24 ? 24 clear arena starts a stock Flak Truck in Multi0 at cell (9, 12) and a stock V2 Launcher in Multi1 at (14, 12). Fog is off and the map is fully explored. The duel-auto bot issues no orders. Its unit uses the stock AI stance, AttackAnything. Destroying the opposing unit wins. Reaching the tick limit with both units alive gives a draw.
+The 24 x 24 clear arena starts a stock Flak Truck in Multi0 at cell (9, 12) and a stock V2 Launcher in Multi1 at (14, 12). Fog is off and the map is fully explored. The duel-auto bot issues no orders. Its unit uses the stock AI stance, AttackAnything. Destroying the opposing unit wins. Reaching the tick limit with both units alive gives a draw.
 
 ## Launching a duel
 
