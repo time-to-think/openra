@@ -167,6 +167,12 @@ namespace OpenRA.Mods.Common.Projectiles
 
 		protected bool FlightLengthReached => ticks >= length;
 
+		internal Player SourceOwner => Args.SourceActor.Owner;
+		internal WPos Position => pos;
+		internal WPos TargetPosition => target;
+		internal int TicksRemaining => Math.Max(0, length - ticks + 1);
+		internal WVec Velocity => ticks == 0 ? WVec.Zero : pos - lastPos;
+
 		public Bullet(BulletInfo info, ProjectileArgs args)
 		{
 			this.info = info;
