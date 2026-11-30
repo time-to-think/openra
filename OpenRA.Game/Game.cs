@@ -297,7 +297,7 @@ namespace OpenRA
 				CreateAndStartLocalServer(lobbyInfo.GlobalSettings.Map, orders);
 		}
 
-		public static void CreateAndStartLocalServer(string mapUID, IEnumerable<Order> setupOrders)
+		public static void CreateAndStartLocalServer(string mapUID, IEnumerable<Order> setupOrders, int? seed = null)
 		{
 			OrderManager om = null;
 
@@ -310,7 +310,7 @@ namespace OpenRA
 
 			LobbyInfoChanged += LobbyReady;
 
-			om = JoinServer(CreateLocalServer(mapUID), "");
+			om = JoinServer(CreateLocalServer(mapUID, seed: seed), "");
 		}
 
 		public static bool IsHost
@@ -635,7 +635,7 @@ namespace OpenRA
 				Cursor.Tick();
 			}
 
-			if (orderManager.LastTickTime.ShouldAdvance(tick))
+			if ((scriptedMatch?.Unthrottled == true && world?.Type == WorldType.Regular) || orderManager.LastTickTime.ShouldAdvance(tick))
 			{
 				if (orderManager.GameStarted && orderManager.LocalFrameNumber == 0)
 					PerfHistory.Reset(); // Remove history that occurred whilst the new game was loading.
@@ -660,6 +660,8 @@ namespace OpenRA
 						Sync.RunUnsynced(world, () => world.OrderGenerator.Tick(world));
 
 						world.Tick();
+						if (scriptedMatch != null && world.Type == WorldType.Regular)
+							CheckMatchResult(world);
 
 						PerfHistory.Tick(!world.Paused);
 					}
@@ -815,6 +817,12 @@ namespace OpenRA
 
 			while (state == RunStatus.Running)
 			{
+				if (scriptedMatch?.Unthrottled == true && OrderManager.World?.Type == WorldType.Regular)
+				{
+					LogicTick();
+					continue;
+				}
+
 				var logicInterval = Ui.Timestep;
 				var logicWorld = worldRenderer?.World;
 
@@ -933,6 +941,7 @@ namespace OpenRA
 
 		public static void Disconnect()
 		{
+			scriptedMatch = null;
 			OrderManager.World?.TraitDict.PrintReport();
 
 			OrderManager.Dispose();
@@ -962,7 +971,7 @@ namespace OpenRA
 			return server.GetEndpointForLocalConnection();
 		}
 
-		public static ConnectionTarget CreateLocalServer(string map, bool isSkirmish = false)
+		public static ConnectionTarget CreateLocalServer(string map, bool isSkirmish = false, int? seed = null)
 		{
 			var settings = new ServerSettings()
 			{
@@ -979,7 +988,7 @@ namespace OpenRA
 			{
 				new(IPAddress.Loopback, 0)
 			};
-			server = new Server.Server(endpoints, settings, ModData, isSkirmish ? ServerType.Skirmish : ServerType.Local);
+			server = new Server.Server(endpoints, settings, ModData, isSkirmish ? ServerType.Skirmish : ServerType.Local, seed);
 
 			return server.GetEndpointForLocalConnection();
 		}
@@ -999,19 +1008,66 @@ namespace OpenRA
 			benchmark = new Benchmark(prefix);
 		}
 
-		public static void LoadMap(string launchMap)
-		{
-			var orders = new List<Order>
-			{
-				Order.Command("option gamespeed default"),
-				Order.Command($"state {Session.ClientState.Ready}")
-			};
+		static LaunchArguments scriptedMatch;
+		internal static int? ScriptedSeed => scriptedMatch?.Seed;
+		static readonly Stopwatch MatchTimer = new();
 
+		public static void LoadMap(string launchMap, LaunchArguments launch = null)
+		{
 			var map = ModData.MapCache.SingleOrDefault(m => m.Uid == launchMap || Path.GetFileName(m.Path) == launchMap);
 			if (map == null)
 				throw new ArgumentException($"Could not find map '{launchMap}'.");
 
-			CreateAndStartLocalServer(map.Uid, orders);
+			launch ??= new LaunchArguments(null);
+
+			var orders = new List<Order>();
+			if (launch.Spectate)
+				orders.Add(Order.Command("spectate"));
+
+			var slots = new HashSet<string>();
+			if (launch.Bots != null)
+				foreach (var assignment in launch.Bots.Split(','))
+				{
+					var pair = assignment.Split(':');
+					if (pair.Length != 2 || !map.Players.Players.TryGetValue(pair[0], out var slot) ||
+						!slot.Playable || !slot.AllowBots || !slots.Add(pair[0]))
+						throw new ArgumentException($"Invalid bot slot assignment '{assignment}'.");
+
+					if (!map.PlayerActorInfo.TraitInfos<Traits.IBotInfo>().Any(bot => bot.Type == pair[1]))
+						throw new ArgumentException($"Unknown bot type '{pair[1]}'.");
+
+					orders.Add(Order.Command($"slot_bot {pair[0]} 0 {pair[1]}"));
+				}
+
+			orders.Add(Order.Command($"option gamespeed {launch.GameSpeed ?? "default"}"));
+			orders.Add(Order.Command($"state {Session.ClientState.Ready}"));
+			if (launch.Spectate)
+				orders.Add(Order.Command("startgame"));
+
+			MatchTimer.Reset();
+			scriptedMatch = launch;
+			CreateAndStartLocalServer(map.Uid, orders, launch.Seed);
+		}
+
+		static void CheckMatchResult(World world)
+		{
+			MatchTimer.Start();
+			if ((scriptedMatch.ResultFile == null && scriptedMatch.MaxTicks == null) ||
+				(!world.IsGameOver && !(world.WorldTick >= scriptedMatch.MaxTicks)))
+				return;
+
+			var seconds = MatchTimer.Elapsed.TotalSeconds;
+			if (scriptedMatch.ResultFile != null)
+			{
+				var players = world.Players.Where(p => p.Playable).Select(p => new MatchPlayerResult(
+					p.PlayerReference.Name, p.BotType, p.Faction.InternalName,
+					p.WinState == WinState.Undefined ? "undecided" : p.WinState.ToString().ToLowerInvariant()));
+				var result = new MatchResult(world.Map.Uid, OrderManager.LobbyInfo.GlobalSettings.RandomSeed,
+					players.ToArray(), world.IsGameOver ? "gameover" : "timeout", world.WorldTick, seconds, world.SyncHash());
+				File.WriteAllText(scriptedMatch.ResultFile, result.Serialize());
+			}
+
+			Exit();
 		}
 
 		public static void FinishBenchmark()
