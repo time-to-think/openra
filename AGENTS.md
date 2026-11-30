@@ -8,6 +8,11 @@
 - Never commit `AGENTS.local.md` or other `*.local.md` agent notes. Do not record secrets, credentials, tokens, or private endpoints in either tracked or local guides.
 - Local instructions may add checkout-specific constraints, but they must not weaken or override tracked safety, compatibility, branch, or upstream rules.
 
+## Scope
+
+- Make every game engine and game feature change in this repository, including the capabilities reinforcement learning needs from the engine: scripted match start, seeding, headless and unthrottled runs, tick control, the external-policy bridge, and observation and action export.
+- Do not add reinforcement-learning code here: environment wrappers, policies, training loops, evaluation scripts, and experiment configuration belong only in [time-to-think/openra-lab-pre](https://github.com/time-to-think/openra-lab-pre). Engine-side RL support must stay usable without that repository and must not change normal play unless explicitly enabled.
+
 ## Language
 
 - Write commit subjects and bodies only in English.
