@@ -16,7 +16,7 @@ using OpenRA.Network;
 
 namespace OpenRA
 {
-	static class ScriptedLobby
+	public static class ScriptedLobby
 	{
 		public static List<Order> BuildOrders(LaunchArguments launch, int controller, IEnumerable<string> botSlots, IEnumerable<string> botTypes)
 		{

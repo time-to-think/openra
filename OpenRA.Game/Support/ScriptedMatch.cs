@@ -1,0 +1,94 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+
+namespace OpenRA
+{
+	sealed class ScriptedMatch(LaunchArguments launch, string map, IReadOnlyList<Order> orders) : IDisposable
+	{
+		public const int LobbyTimeoutSeconds = 10;
+
+		public LaunchArguments Launch { get; } = launch;
+		public string Map { get; } = map;
+		public IReadOnlyList<Order> Orders { get; } = orders;
+		public bool LobbyTimedOut => Game.RunTime >= lobbyDeadline;
+		public bool RecordsResult => Launch.Episodes != null || Launch.ResultFile != null || Launch.MaxTicks != null;
+		public int? Seed => Launch.Seed + episode;
+		public readonly Stopwatch MatchTimer = new();
+		public readonly Stopwatch ServerWait = new();
+		public string Error;
+		public bool Ending;
+		public Action CancelLobbySetup;
+
+		long lobbyDeadline;
+		int episode;
+		int lastTracedTick;
+		StreamWriter trace;
+
+		public void Begin()
+		{
+			lobbyDeadline = Game.RunTime + 1000 * LobbyTimeoutSeconds;
+			MatchTimer.Reset();
+			ServerWait.Reset();
+			lastTracedTick = 0;
+			Ending = false;
+			if (Launch.SyncTrace != null)
+				trace = new StreamWriter(Launch.SyncTrace, append: true);
+		}
+
+		public bool MoveNext()
+		{
+			return ++episode < Launch.Episodes;
+		}
+
+		public void Trace(World world)
+		{
+			if (trace == null || lastTracedTick == world.WorldTick)
+				return;
+
+			trace.WriteLine(FormattableString.Invariant($"{world.WorldTick},{world.SyncHash()}"));
+			lastTracedTick = world.WorldTick;
+		}
+
+		public void WriteResult(World world, int? serverSeed, string reason)
+		{
+			if (Launch.ResultFile == null)
+				return;
+
+			var players = world?.Players.Where(p => p.Playable).Select(p => new MatchPlayerResult(
+				p.PlayerReference.Name, p.BotType, p.Faction.InternalName,
+				p.WinState == WinState.Undefined ? "undecided" : p.WinState.ToString().ToLowerInvariant())).ToArray();
+			var result = new MatchResult(Map, Seed ?? serverSeed ?? 0, players ?? [], Error == null ? reason : "error",
+				world?.WorldTick ?? 0, MatchTimer.Elapsed.TotalSeconds, world?.SyncHash() ?? 0, ServerWait.Elapsed.TotalSeconds)
+			{
+				Error = Error
+			};
+
+			if (Launch.Episodes != null)
+				File.AppendAllText(Launch.ResultFile, result.Serialize() + Environment.NewLine);
+			else
+				File.WriteAllText(Launch.ResultFile, result.Serialize());
+		}
+
+		public void Dispose()
+		{
+			CancelLobbySetup?.Invoke();
+			CancelLobbySetup = null;
+			trace?.Dispose();
+			trace = null;
+		}
+	}
+}

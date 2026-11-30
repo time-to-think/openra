@@ -10,6 +10,7 @@
 #endregion
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace OpenRA
 {
@@ -18,7 +19,10 @@ namespace OpenRA
 	public sealed record MatchResult(string Map, int Seed, MatchPlayerResult[] Players, string EndReason,
 		int WorldTicks, double WallSeconds, int SyncHash, double ServerWaitSeconds = 0)
 	{
-		public double TicksPerSecond => WorldTicks / WallSeconds;
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public string Error { get; init; }
+
+		public double TicksPerSecond => WallSeconds > 0 ? WorldTicks / WallSeconds : 0;
 
 		public string Serialize() => JsonSerializer.Serialize(this, JsonSerializerOptions.Web);
 	}

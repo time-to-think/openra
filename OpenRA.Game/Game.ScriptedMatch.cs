@@ -1,0 +1,129 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.IO;
+using System.Linq;
+using OpenRA.Widgets;
+
+namespace OpenRA
+{
+	public static partial class Game
+	{
+		static ScriptedMatch scriptedMatch;
+
+		public static event Action<World, string> ScriptedMatchEnding;
+
+		public static bool IsScriptedMatch(World world) =>
+			scriptedMatch?.RecordsResult == true && world.Type == WorldType.Regular && IsCurrentWorld(world);
+
+		public static bool IsSeededUnthrottledMatch(World world) =>
+			ScriptedSeed != null && scriptedMatch.Launch.Unthrottled && world.Type == WorldType.Regular && IsCurrentWorld(world);
+
+		internal static int? ScriptedSeed => scriptedMatch?.Seed;
+
+		public static void FailScriptedMatch(string error)
+		{
+			if (scriptedMatch?.RecordsResult == true)
+				scriptedMatch.Error ??= error ?? "The scripted match failed.";
+		}
+
+		public static void LoadMap(string launchMap, LaunchArguments launch = null)
+		{
+			var map = ModData.MapCache.SingleOrDefault(m => m.Uid == launchMap || Path.GetFileName(m.Path) == launchMap);
+			if (map == null)
+				throw new ArgumentException($"Could not find map '{launchMap}'.");
+
+			launch ??= new LaunchArguments(null);
+			var orders = ScriptedLobby.BuildOrders(launch, 0,
+				map.Players.Players.Values.Where(p => p.Playable && p.AllowBots).Select(p => p.Name),
+				map.PlayerActorInfo.TraitInfos<Traits.IBotInfo>().Select(b => b.Type));
+
+			scriptedMatch = new ScriptedMatch(launch, map.Uid, orders);
+			StartScriptedEpisode();
+		}
+
+		static void StartScriptedEpisode()
+		{
+			var match = scriptedMatch;
+			match.Begin();
+			match.CancelLobbySetup = StartLocalLobby(match.Map, match.Orders, match.Seed, match.Launch.Episodes == null);
+		}
+
+		static void CheckScriptedMatch()
+		{
+			var match = scriptedMatch;
+			if (match?.RecordsResult != true || match.Ending)
+				return;
+
+			var world = OrderManager?.World;
+			if (world?.Type != WorldType.Regular)
+			{
+				world = null;
+				if (match.LobbyTimedOut)
+					FailScriptedMatch($"The local match did not start within {ScriptedMatch.LobbyTimeoutSeconds} seconds. Check required map slots and lobby options.");
+			}
+
+			var reason = match.Error != null ? "error" : world?.IsGameOver == true ? "gameover"
+				: world?.WorldTick >= match.Launch.MaxTicks ? "timeout" : null;
+			if (reason == null)
+				return;
+
+			match.Ending = true;
+			match.MatchTimer.Stop();
+			match.ServerWait.Stop();
+
+			try
+			{
+				try
+				{
+					ScriptedMatchEnding?.Invoke(world, reason);
+				}
+				catch (Exception e)
+				{
+					FailScriptedMatch(e.Message);
+				}
+
+				match.WriteResult(world, OrderManager?.LobbyInfo.GlobalSettings.RandomSeed, reason);
+			}
+			finally
+			{
+				match.Dispose();
+				OrderManager?.Dispose();
+
+				server?.ShutdownAndWait();
+				server = null;
+
+				Ui.ResetAll();
+				worldRenderer?.Dispose();
+				worldRenderer = null;
+
+				delayedActions = new Primitives.ActionQueue();
+			}
+
+			if (match.Error != null)
+			{
+				Log.Write("debug", match.Error);
+				state = RunStatus.Error;
+			}
+			else if (match.MoveNext())
+			{
+				JoinLocal();
+				StartScriptedEpisode();
+				return;
+			}
+			else
+				Exit();
+
+			scriptedMatch = null;
+		}
+	}
+}
