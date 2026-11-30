@@ -164,7 +164,9 @@ namespace OpenRA.Mods.Common.Traits
 		void CheckIfGameIsOver(Player player)
 		{
 			var gameOver = player.World.Players.All(p => p.NonCombatant || p.WinState != WinState.Undefined || !p.HasObjectives);
-			if (gameOver)
+			if (gameOver && Game.IsSeededUnthrottledMatch(player.World))
+				player.World.AddFrameEndTask(w => w.EndGame());
+			else if (gameOver)
 			{
 				Game.RunAfterDelay(Info.GameOverDelay, () =>
 				{

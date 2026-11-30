@@ -297,7 +297,7 @@ namespace OpenRA
 				CreateAndStartLocalServer(lobbyInfo.GlobalSettings.Map, orders);
 		}
 
-		public static void CreateAndStartLocalServer(string mapUID, IEnumerable<Order> setupOrders)
+		public static void CreateAndStartLocalServer(string mapUID, IEnumerable<Order> setupOrders, int? seed = null)
 		{
 			OrderManager om = null;
 
@@ -310,7 +310,7 @@ namespace OpenRA
 
 			LobbyInfoChanged += LobbyReady;
 
-			om = JoinServer(CreateLocalServer(mapUID), "");
+			om = JoinServer(CreateLocalServer(mapUID, seed: seed), "");
 		}
 
 		public static bool IsHost
@@ -635,14 +635,15 @@ namespace OpenRA
 				Cursor.Tick();
 			}
 
-			if (orderManager.LastTickTime.ShouldAdvance(tick))
+			if ((scriptedMatch?.Unthrottled == true && world?.Type == WorldType.Regular) || orderManager.LastTickTime.ShouldAdvance(tick))
 			{
 				if (orderManager.GameStarted && orderManager.LocalFrameNumber == 0)
 					PerfHistory.Reset(); // Remove history that occurred whilst the new game was loading.
 
 				using (var sample = new PerfSample("tick_time"))
 				{
-					orderManager.LastTickTime.AdvanceTickTime(tick);
+					if (scriptedMatch?.Unthrottled != true || world?.Type != WorldType.Regular)
+						orderManager.LastTickTime.AdvanceTickTime(tick);
 
 					Sound.Tick();
 
@@ -655,17 +656,39 @@ namespace OpenRA
 						return;
 					}
 
-					if (orderManager.TryTick())
+					var measuring = scriptedMatch != null && world.Type == WorldType.Regular &&
+						(scriptedMatch.ResultFile != null || scriptedMatch.MaxTicks != null);
+					if (measuring)
+						MatchTimer.Start();
+
+					var advanced = orderManager.TryTick();
+					if (measuring && scriptedMatch.Unthrottled)
+					{
+						if (advanced)
+							ServerWait.Stop();
+						else
+							ServerWait.Start();
+					}
+
+					if (advanced)
 					{
 						Sync.RunUnsynced(world, () => world.OrderGenerator.Tick(world));
 
 						world.Tick();
+						if (syncTrace != null && world.Type == WorldType.Regular && lastTracedTick != world.WorldTick)
+						{
+							syncTrace.WriteLine(FormattableString.Invariant($"{world.WorldTick},{world.SyncHash()}"));
+							lastTracedTick = world.WorldTick;
+						}
+
+						if (measuring)
+							CheckMatchResult(world);
 
 						PerfHistory.Tick(!world.Paused);
 					}
 
 					// Wait until we have done our first world Tick before TickRendering
-					if (orderManager.LocalFrameNumber > 0)
+					if (orderManager.LocalFrameNumber > 0 && (advanced || scriptedMatch?.Unthrottled != true))
 						Sync.RunUnsynced(world, () => world.TickRender(worldRenderer));
 				}
 
@@ -815,6 +838,12 @@ namespace OpenRA
 
 			while (state == RunStatus.Running)
 			{
+				if (scriptedMatch?.Unthrottled == true && OrderManager.World?.Type == WorldType.Regular)
+				{
+					LogicTick();
+					continue;
+				}
+
 				var logicInterval = Ui.Timestep;
 				var logicWorld = worldRenderer?.World;
 
@@ -912,6 +941,8 @@ namespace OpenRA
 			{
 				// Ensure that the active replay is properly saved
 				OrderManager?.Dispose();
+				syncTrace?.Dispose();
+				syncTrace = null;
 			}
 
 			worldRenderer?.Dispose();
@@ -933,6 +964,9 @@ namespace OpenRA
 
 		public static void Disconnect()
 		{
+			syncTrace?.Dispose();
+			syncTrace = null;
+			scriptedMatch = null;
 			OrderManager.World?.TraitDict.PrintReport();
 
 			OrderManager.Dispose();
@@ -962,7 +996,7 @@ namespace OpenRA
 			return server.GetEndpointForLocalConnection();
 		}
 
-		public static ConnectionTarget CreateLocalServer(string map, bool isSkirmish = false)
+		public static ConnectionTarget CreateLocalServer(string map, bool isSkirmish = false, int? seed = null)
 		{
 			var settings = new ServerSettings()
 			{
@@ -979,7 +1013,7 @@ namespace OpenRA
 			{
 				new(IPAddress.Loopback, 0)
 			};
-			server = new Server.Server(endpoints, settings, ModData, isSkirmish ? ServerType.Skirmish : ServerType.Local);
+			server = new Server.Server(endpoints, settings, ModData, isSkirmish ? ServerType.Skirmish : ServerType.Local, seed);
 
 			return server.GetEndpointForLocalConnection();
 		}
@@ -999,19 +1033,56 @@ namespace OpenRA
 			benchmark = new Benchmark(prefix);
 		}
 
-		public static void LoadMap(string launchMap)
-		{
-			var orders = new List<Order>
-			{
-				Order.Command("option gamespeed default"),
-				Order.Command($"state {Session.ClientState.Ready}")
-			};
+		static LaunchArguments scriptedMatch;
+		public static bool IsSeededUnthrottledMatch(World world) =>
+			scriptedMatch?.Seed != null && scriptedMatch.Unthrottled && world.Type == WorldType.Regular && IsCurrentWorld(world);
 
+		internal static int? ScriptedSeed => scriptedMatch?.Seed;
+		static StreamWriter syncTrace;
+		static int lastTracedTick;
+		static readonly Stopwatch MatchTimer = new();
+		static readonly Stopwatch ServerWait = new();
+
+		public static void LoadMap(string launchMap, LaunchArguments launch = null)
+		{
 			var map = ModData.MapCache.SingleOrDefault(m => m.Uid == launchMap || Path.GetFileName(m.Path) == launchMap);
 			if (map == null)
 				throw new ArgumentException($"Could not find map '{launchMap}'.");
 
-			CreateAndStartLocalServer(map.Uid, orders);
+			launch ??= new LaunchArguments(null);
+
+			var orders = ScriptedLobby.BuildOrders(launch, 0,
+				map.Players.Players.Values.Where(p => p.Playable && p.AllowBots).Select(p => p.Name),
+				map.PlayerActorInfo.TraitInfos<Traits.IBotInfo>().Select(b => b.Type));
+			MatchTimer.Reset();
+			ServerWait.Reset();
+			scriptedMatch = launch;
+			if (launch.SyncTrace != null)
+			{
+				lastTracedTick = 0;
+				syncTrace = new StreamWriter(launch.SyncTrace, append: true);
+			}
+
+			CreateAndStartLocalServer(map.Uid, orders, launch.Seed);
+		}
+
+		static void CheckMatchResult(World world)
+		{
+			if (!world.IsGameOver && !(world.WorldTick >= scriptedMatch.MaxTicks))
+				return;
+
+			var seconds = MatchTimer.Elapsed.TotalSeconds;
+			if (scriptedMatch.ResultFile != null)
+			{
+				var players = world.Players.Where(p => p.Playable).Select(p => new MatchPlayerResult(
+					p.PlayerReference.Name, p.BotType, p.Faction.InternalName,
+					p.WinState == WinState.Undefined ? "undecided" : p.WinState.ToString().ToLowerInvariant()));
+				var result = new MatchResult(world.Map.Uid, OrderManager.LobbyInfo.GlobalSettings.RandomSeed,
+					players.ToArray(), world.IsGameOver ? "gameover" : "timeout", world.WorldTick, seconds, world.SyncHash(), ServerWait.Elapsed.TotalSeconds);
+				File.WriteAllText(scriptedMatch.ResultFile, result.Serialize());
+			}
+
+			Exit();
 		}
 
 		public static void FinishBenchmark()

@@ -31,6 +31,30 @@ namespace OpenRA
 		[Desc("Automatically start playing the given map.")]
 		public string Map;
 
+		[Desc("Assign bots using comma-separated slot:type pairs.")]
+		public string Bots;
+
+		[Desc("Start as an observer.")]
+		public bool Spectate;
+
+		[Desc("Set the local match random seed.")]
+		public int? Seed;
+
+		[Desc("Set the lobby game speed ID.")]
+		public string GameSpeed;
+
+		[Desc("Exit after this many world ticks.")]
+		public int? MaxTicks;
+
+		[Desc("Write the match result as JSON and exit.")]
+		public string ResultFile;
+
+		[Desc("Advance match ticks as quickly as possible.")]
+		public bool Unthrottled;
+
+		[Desc("Append the world tick and sync hash to a CSV file after each match tick.")]
+		public string SyncTrace;
+
 		public LaunchArguments(Arguments args)
 		{
 			if (args == null)
@@ -39,6 +63,9 @@ namespace OpenRA
 			foreach (var f in GetType().GetFields())
 				if (args.Contains("Launch." + f.Name))
 					FieldLoader.LoadFieldOrProperty(this, f.Name, args.GetValue("Launch." + f.Name, ""));
+
+			if (MaxTicks <= 0)
+				throw new ArgumentException("Launch.MaxTicks must be positive.");
 		}
 
 		public ConnectionTarget GetConnectEndPoint()

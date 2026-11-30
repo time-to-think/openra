@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<ItemGroup>
+		<ProjectReference Include="../OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj" />
+		<Compile Include="../OpenRA.Platforms.Default/DummySoundEngine.cs" Link="DummySoundEngine.cs" />
+	</ItemGroup>
+</Project>
