@@ -187,7 +187,9 @@ namespace OpenRA.Server
 
 		internal void ShutdownAndWait()
 		{
-			Shutdown();
+			lock (LobbyInfoLock)
+				Shutdown();
+
 			events.Add(new CallbackEvent(() => { }));
 			serverThread.Join();
 			foreach (var thread in listenerThreads)
@@ -1374,6 +1376,9 @@ namespace OpenRA.Server
 		{
 			lock (LobbyInfoLock)
 			{
+				if (State == ServerState.ShuttingDown)
+					return;
+
 				WriteLineWithTimeStamp(FluentProvider.GetMessage(GameStarted));
 
 				// Drop any players who are not ready
