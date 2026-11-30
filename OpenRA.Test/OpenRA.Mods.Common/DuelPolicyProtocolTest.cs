@@ -32,6 +32,47 @@ namespace OpenRA.Test
 		}
 
 		[Test]
+		public void TerrainViewSerializesOffsetsAndHidesUnseenPassability()
+		{
+			var center = new CPos(12, 13, 1);
+			var outside = new CPos(10, 11);
+			var hidden = new CPos(13, 12);
+			var blocked = new CPos(11, 14);
+			var terrain = PolicyTerrain.CreateView(center, cell => cell != outside, cell => cell != hidden, cell =>
+			{
+				Assert.That(cell, Is.Not.EqualTo(outside));
+				Assert.That(cell, Is.Not.EqualTo(hidden));
+				Assert.That(cell.Layer, Is.Zero);
+				return cell != blocked;
+			});
+
+			using var frame = JsonDocument.Parse(DuelPolicyProtocol.SerializeFrame(new { Terrain = terrain }));
+			Assert.That(frame.RootElement.GetProperty("terrain").EnumerateArray().Select(cell => cell.GetInt32()), Is.EqualTo(new[]
+			{
+				0, 3, 3, 3, 3,
+				3, 3, 3, 1, 3,
+				3, 3, 3, 3, 3,
+				3, 2, 3, 3, 3,
+				3, 3, 3, 3, 3
+			}));
+		}
+
+		[Test]
+		public void TerrainViewDoesNotWrapCoordinates()
+		{
+			var terrain = PolicyTerrain.CreateView(new CPos(2047, -2048), _ => true, _ => true, _ => true);
+
+			Assert.That(terrain, Is.EqualTo(new[]
+			{
+				0, 0, 0, 0, 0,
+				0, 0, 0, 0, 0,
+				3, 3, 3, 0, 0,
+				3, 3, 3, 0, 0,
+				3, 3, 3, 0, 0
+			}));
+		}
+
+		[Test]
 		public void ActionDecodesActorAndDestination()
 		{
 			const string Line = """{"kind":"action","version":1,"episode":3,"tick":2,"orders":[{"actor":17,"action":"move","x":23,"y":25}]}""";

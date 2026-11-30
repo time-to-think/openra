@@ -74,8 +74,16 @@ namespace OpenRA.Mods.Common.Traits
 				idle = own ? actor.IsIdle : (bool?)null,
 				speed = own ? mobile?.MovementSpeedForCell(cell) : null,
 				legalActions = own ? LegalActions(actor, mobile) : null,
+				terrain = own && mobile != null ? TerrainView(player, mobile, cell) : null,
 				weapons = actor.TraitsImplementing<Armament>().Select(a => WeaponView(a, own)).ToArray()
 			};
+		}
+
+		static int[] TerrainView(Player player, Mobile mobile, CPos center)
+		{
+			var shroud = player.Shroud;
+			return PolicyTerrain.CreateView(center, player.World.Map.Contains,
+				cell => shroud.IsExplored(cell) && shroud.IsVisible(cell), mobile.CanExistInCell);
 		}
 
 		static List<string> LegalActions(Actor actor, Mobile mobile)
