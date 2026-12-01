@@ -47,6 +47,21 @@ On `economy-invest`, Multi0 starts with a harvester, refinery, barracks, war fac
 
 Use `Launch.Map=economy-mirror` with `Launch.Bots=Multi0:external,Multi1:external` for head-to-head economy training. Each Soviet slot starts with 500 credits, a full-health power plant, refinery, barracks, war factory, and one harvester. The map reflects the bases and ore across the center line, with an equally long route from each harvester to the nearest ore and back to its refinery's south dock. Both slots can spend their starting cash on a second harvester or five rifle infantry. Production, harvesting, and short-game conquest run through the engine, with no scripted reinforcements or income. Start an external-policy listener per slot as in Duel Mirror. Choose `normal` for an AI-controlled slot, and use `Launch.MaxTicks` to cap an episode.
 
+## Economy League
+
+Each side starts with 4,000 credits and the same Soviet construction yard, power plant, barracks, refinery, and harvester. Infantry production is available immediately. The building queue can produce a war factory for 2,000 credits. Place the completed factory to unlock the vehicle queue. Harvesting, placement, build times, prerequisites, power, and short-game conquest use the engine's normal rules.
+
+Use a map directory name from the table as `Launch.Map` with `Launch.Bots=Multi0:external,Multi1:external`. Both slots share the map's locked visibility settings. The full-vision maps are fully explored with fog disabled. The fog maps require scouting and reveal only what the player's actors can see. Each pair shares the same terrain, ore, neutral obstacles, and bases. The maps mirror playable geometry across the center column. Native pathing and frame order can still produce side differences, so pair each comparison with a swap of policy assignments.
+
+| Split | Full vision | Fog and unexplored terrain | Playable area |
+| --- | --- | --- | --- |
+| Development | `economy-league-crossroads` | `economy-league-crossroads-fog` | 35 × 27 |
+| Development | `economy-league-basin` | `economy-league-basin-fog` | 37 × 29 |
+| Final evaluation | `economy-league-fork` | `economy-league-fork-fog` | 39 × 31 |
+| Final evaluation | `economy-league-ridge` | `economy-league-ridge-fog` | 41 × 29 |
+
+Reserve both Fork and Ridge layouts for final evaluation, including their full-vision variants. To record the engine's map UID, set `ENGINE_DIR` to the repository root and run `dotnet bin/OpenRA.Utility.dll ra --map-hash mods/ra/maps/<map-directory>`. The UID can also be supplied directly as `Launch.Map`.
+
 ## Launching a duel
 
 Build OpenRA and install Red Alert assets in the support directory. Start your trainer on port 47001, then run the following from the repository root in PowerShell. Create the support directory first and choose unused output file names for a fresh run.
