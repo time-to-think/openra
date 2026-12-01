@@ -217,11 +217,13 @@ namespace OpenRA
 				package = parentPackage.OpenPackage(Path, modData.ModFiles);
 		}
 
-		public Map ToMap()
+		public Map ToMap() => ToMap(null);
+
+		internal Map ToMap(Graphics.SequenceSet sequences)
 		{
 			LoadPackage();
 			using (new PerfTimer("Map"))
-				return new Map(modData, package);
+				return new Map(modData, package, sequences);
 		}
 
 		IReadOnlyPackage parentPackage;

@@ -12,6 +12,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using OpenRA.Network;
 using OpenRA.Widgets;
 
 namespace OpenRA
@@ -49,6 +50,22 @@ namespace OpenRA
 
 			scriptedMatch = new ScriptedMatch(launch, map.Uid, orders);
 			StartScriptedEpisode();
+		}
+
+		static ScriptedMatch GetHeadlessBatch(Map map, WorldType type)
+		{
+			var match = scriptedMatch;
+			if (match?.Launch.Episodes is not > 1 || !match.Launch.Unthrottled || Settings.Game.Platform != "Null"
+				|| type != WorldType.Regular || map.Uid != match.Map)
+				return null;
+
+			if (match.InitialLobby == null)
+			{
+				match.InitialLobby = OrderManager.LobbyInfo.Serialize();
+				match.LocalClientId = OrderManager.Connection.LocalClientId;
+			}
+
+			return match;
 		}
 
 		static void StartScriptedEpisode()
@@ -117,13 +134,26 @@ namespace OpenRA
 			}
 			else if (match.MoveNext())
 			{
-				JoinLocal();
-				StartScriptedEpisode();
+				if (match.InitialLobby != null)
+				{
+					// A local server projects orders one frame ahead, as does EchoConnection.
+					match.Begin();
+					var lobby = ScriptedLobby.Restore(match.InitialLobby, match.Seed.Value);
+					JoinInner(new OrderManager(new EchoConnection(match.LocalClientId)) { LobbyInfo = lobby });
+					StartGame(match.Map, WorldType.Regular);
+				}
+				else
+				{
+					JoinLocal();
+					StartScriptedEpisode();
+				}
+
 				return;
 			}
 			else
 				Exit();
 
+			match.Sequences?.Dispose();
 			scriptedMatch = null;
 		}
 	}

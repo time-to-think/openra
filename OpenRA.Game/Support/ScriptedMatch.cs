@@ -33,6 +33,9 @@ namespace OpenRA
 		public readonly MapStatusCache MapStatusCache = launch.Episodes != null ? new MapStatusCache(Game.ModData, null, false) : null;
 		public readonly Stopwatch MatchTimer = new();
 		public readonly Stopwatch ServerWait = new();
+		public Graphics.SequenceSet Sequences;
+		public string InitialLobby;
+		public int LocalClientId;
 		public string Error;
 		public bool Ending;
 		public Action CancelLobbySetup;

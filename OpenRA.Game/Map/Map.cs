@@ -373,6 +373,9 @@ namespace OpenRA
 		}
 
 		public Map(ModData modData, IReadOnlyPackage package)
+			: this(modData, package, null) { }
+
+		internal Map(ModData modData, IReadOnlyPackage package, SequenceSet sequences)
 		{
 			this.modData = modData;
 			Package = package;
@@ -449,12 +452,12 @@ namespace OpenRA
 				Height.CellEntryChanged += UpdateProjection;
 			}
 
-			PostInit();
+			PostInit(sequences);
 
 			Uid = ComputeUID(Package, MapFormat);
 		}
 
-		void PostInit()
+		void PostInit(SequenceSet sequences = null)
 		{
 			try
 			{
@@ -470,7 +473,7 @@ namespace OpenRA
 				Rules = Ruleset.LoadDefaultsForTileSet(modData, Tileset);
 			}
 
-			Sequences = new SequenceSet(this, modData, Tileset, SequenceDefinitions);
+			Sequences = sequences ?? new SequenceSet(this, modData, Tileset, SequenceDefinitions);
 
 			var tl = new MPos(0, 0).ToCPos(this);
 			var br = new MPos(MapSize.Width - 1, MapSize.Height - 1).ToCPos(this);
@@ -1474,9 +1477,18 @@ namespace OpenRA
 			return false;
 		}
 
+		bool sequencesRetained;
+
+		internal SequenceSet RetainSequences()
+		{
+			sequencesRetained = true;
+			return Sequences;
+		}
+
 		public void Dispose()
 		{
-			Sequences.Dispose();
+			if (!sequencesRetained)
+				Sequences.Dispose();
 		}
 	}
 }

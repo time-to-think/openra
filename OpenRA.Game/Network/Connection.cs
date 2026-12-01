@@ -41,13 +41,21 @@ namespace OpenRA.Network
 
 	public sealed class EchoConnection : IConnection
 	{
-		const int LocalClientId = 1;
+		readonly int localClientId;
 		readonly Queue<(int Frame, int SyncHash, ulong DefeatState)> sync = [];
 		readonly Queue<(int Frame, OrderPacket Orders)> orders = [];
 		readonly Queue<OrderPacket> immediateOrders = [];
 		bool disposed;
 
-		int IConnection.LocalClientId => LocalClientId;
+		public EchoConnection()
+			: this(1) { }
+
+		internal EchoConnection(int localClientId)
+		{
+			this.localClientId = localClientId;
+		}
+
+		int IConnection.LocalClientId => localClientId;
 
 		void IConnection.StartGame()
 		{
@@ -74,7 +82,7 @@ namespace OpenRA.Network
 		{
 			while (immediateOrders.TryDequeue(out var i))
 			{
-				orderManager.ReceiveImmediateOrders(LocalClientId, i);
+				orderManager.ReceiveImmediateOrders(localClientId, i);
 
 				// An immediate order may trigger a chain of actions that disposes the OrderManager and connection.
 				// Bail out to avoid potential problems from acting on disposed objects.
@@ -84,7 +92,7 @@ namespace OpenRA.Network
 
 			// Project orders forward to the next frame
 			while (orders.TryDequeue(out var o))
-				orderManager.ReceiveOrders(LocalClientId, (o.Frame + 1, o.Orders));
+				orderManager.ReceiveOrders(localClientId, (o.Frame + 1, o.Orders));
 
 			while (sync.TryDequeue(out var s))
 				orderManager.ReceiveSync(s);

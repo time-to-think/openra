@@ -173,13 +173,16 @@ namespace OpenRA
 
 		public IEnumerable<string> Languages { get; }
 
-		public void PrepareMap(Map map)
+		public void PrepareMap(Map map) => PrepareMap(map, false);
+
+		internal void PrepareMap(Map map, bool spritesLoaded)
 		{
 			LoadScreen?.Display();
 
 			// Reinitialize all our assets
 			InitializeLoaders(map);
-			map.Sequences.LoadSprites();
+			if (!spritesLoaded)
+				map.Sequences.LoadSprites();
 
 			// Load music with map assets mounted
 			using (new Support.PerfTimer("Map.Music"))

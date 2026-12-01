@@ -18,6 +18,13 @@ namespace OpenRA
 {
 	public static class ScriptedLobby
 	{
+		public static Session Restore(string initialLobby, int seed)
+		{
+			var lobby = Session.Deserialize(initialLobby, "scripted lobby");
+			lobby.GlobalSettings.RandomSeed = seed;
+			return lobby;
+		}
+
 		public static List<Order> BuildOrders(LaunchArguments launch, int controller, IEnumerable<string> botSlots, IEnumerable<string> botTypes)
 		{
 			var orders = new List<Order>();
