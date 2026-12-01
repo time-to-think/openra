@@ -1125,3 +1125,96 @@ Container@OBSERVER_WIDGETS:
 			X: WINDOW_WIDTH - WIDTH - 255
 			Y: 40
 			Width: 175
+		Background@SCRIPTED_OBSERVER_SUMMARY:
+			Logic: ScriptedObserverSummaryLogic
+			X: 10
+			Y: WINDOW_HEIGHT - HEIGHT - 48
+			Width: 444
+			Height: 112
+			Visible: false
+			Background: observer-scrollpanel-button
+			Children:
+				Label@PLAYER_HEADER:
+					X: 12
+					Width: 120
+					Height: 24
+					Font: TinyBold
+					Text: label-economy-stats-player-header
+				Label@FUNDS_HEADER:
+					X: 142
+					Width: 78
+					Height: 24
+					Font: TinyBold
+					Text: label-economy-stats-cash-header
+					Align: Right
+				Label@ARMY_HEADER:
+					X: 225
+					Width: 58
+					Height: 24
+					Font: TinyBold
+					Text: label-scripted-observer-army
+					Align: Right
+				Label@HARVESTERS_HEADER:
+					X: 288
+					Width: 70
+					Height: 24
+					Font: TinyBold
+					Text: label-scripted-observer-harvesters
+					Align: Right
+				Label@BUILDINGS_HEADER:
+					X: 363
+					Width: 60
+					Height: 24
+					Font: TinyBold
+					Text: label-scripted-observer-buildings
+					Align: Right
+				ScrollPanel@ROWS:
+					Y: 24
+					Width: PARENT_WIDTH
+					Height: PARENT_HEIGHT - 24
+					Background:
+					ScrollBarBackground: observer-scrollpanel-button
+					Button: observer-scrollpanel-button
+					ScrollbarWidth: 16
+					TopBottomSpacing: 0
+					Children:
+						Container@ROW:
+							Width: PARENT_WIDTH - 16
+							Height: 22
+							Children:
+								ColorBlock@PLAYER_COLOR:
+									X: 4
+									Y: 4
+									Width: 3
+									Height: PARENT_HEIGHT - 8
+								LabelWithTooltip@PLAYER:
+									X: 12
+									Width: 120
+									Height: PARENT_HEIGHT
+									Font: TinyBold
+									TooltipContainer: TOOLTIP_CONTAINER
+									TooltipTemplate: SIMPLE_TOOLTIP
+								Label@FUNDS:
+									X: 142
+									Width: 78
+									Height: PARENT_HEIGHT
+									Font: TinyBold
+									Align: Right
+								Label@ARMY:
+									X: 225
+									Width: 58
+									Height: PARENT_HEIGHT
+									Font: TinyBold
+									Align: Right
+								Label@HARVESTERS:
+									X: 288
+									Width: 70
+									Height: PARENT_HEIGHT
+									Font: TinyBold
+									Align: Right
+								Label@BUILDINGS:
+									X: 363
+									Width: 60
+									Height: PARENT_HEIGHT
+									Font: TinyBold
+									Align: Right

@@ -1,4 +1,7 @@
 ## ingame-observer.yaml
+label-scripted-observer-army = 병력
+label-scripted-observer-harvesters = 채굴기
+label-scripted-observer-buildings = 건물
 label-economy-stats-harvesters-header = Harvesters
 label-economy-stats-derricks-header = Oil Derricks
 
