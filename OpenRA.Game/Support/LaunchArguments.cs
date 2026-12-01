@@ -37,6 +37,9 @@ namespace OpenRA
 		[Desc("Start as an observer.")]
 		public bool Spectate;
 
+		[Desc("Show live speed controls and start with an overview in a visible scripted spectator match.")]
+		public bool SpectatorControls;
+
 		[Desc("Set the local match random seed.")]
 		public int? Seed;
 

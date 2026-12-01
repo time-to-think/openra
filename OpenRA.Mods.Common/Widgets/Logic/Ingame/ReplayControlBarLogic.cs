@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using OpenRA.Graphics;
 using OpenRA.Network;
 using OpenRA.Widgets;
 
@@ -29,8 +30,28 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		};
 
 		[ObjectCreator.UseCtor]
-		public ReplayControlBarLogic(Widget widget, World world, OrderManager orderManager)
+		public ReplayControlBarLogic(Widget widget, World world, OrderManager orderManager, WorldRenderer worldRenderer)
 		{
+			if (Game.HasScriptedSpectatorControls(world))
+			{
+				widget.Visible = true;
+				var background = widget.Parent.GetOrNull("OBSERVER_CONTROL_BG");
+				if (background != null)
+					background.Bounds.Height += widget.Bounds.Height;
+
+				widget.Get("BUTTON_PAUSE").Visible = false;
+				widget.Get("BUTTON_PLAY").Visible = false;
+				BindSpectatorSpeed(widget.Get<ButtonWidget>("BUTTON_SLOW"), world, 1);
+				BindSpectatorSpeed(widget.Get<ButtonWidget>("BUTTON_REGULAR"), world, 2);
+				BindSpectatorSpeed(widget.Get<ButtonWidget>("BUTTON_FAST"), world, 4);
+				BindSpectatorSpeed(widget.Get<ButtonWidget>("BUTTON_MAXIMUM"), world, 8);
+
+				var sidebar = widget.Parent.GetOrNull("SIDEBAR_BACKGROUND_TOP");
+				var rightInset = sidebar == null ? 0 : Game.Renderer.Resolution.Width - sidebar.RenderBounds.Left;
+				worldRenderer.Viewport.FrameMap(rightInset, sidebar == null ? 0 : 110);
+				return;
+			}
+
 			if (world.IsReplay)
 			{
 				var container = widget.Get("REPLAY_PLAYER");
@@ -97,6 +118,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						world.ReplayTimestep = (int)Math.Ceiling(originalTimestep * multipliers[speed]);
 				};
 			}
+		}
+
+		static void BindSpectatorSpeed(ButtonWidget button, World world, int speed)
+		{
+			var label = FormattableString.Invariant($"{speed}×");
+			button.GetText = () => label;
+			button.GetTooltipText = () => label;
+			button.IsHighlighted = () => Game.GetScriptedSpectatorSpeed(world) == speed;
+			button.OnClick = () => Game.SetScriptedSpectatorSpeed(world, speed);
 		}
 	}
 }

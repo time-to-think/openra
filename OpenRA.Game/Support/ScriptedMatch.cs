@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using OpenRA.Network;
 using OpenRA.Server;
 
 namespace OpenRA
@@ -36,6 +37,8 @@ namespace OpenRA
 		public Graphics.SequenceSet Sequences;
 		public string InitialLobby;
 		public int LocalClientId;
+		public OrderManager SpectatorOrderManager;
+		public int SpectatorSpeed { get; set; }
 		public string Error;
 		public bool Ending;
 		public Action CancelLobbySetup;
@@ -51,6 +54,7 @@ namespace OpenRA
 			MatchTimer.Reset();
 			ServerWait.Reset();
 			lastTracedTick = 0;
+			SpectatorSpeed = 1;
 			Ending = false;
 			if (Launch.SyncTrace != null)
 				trace = new StreamWriter(Launch.SyncTrace, append: true);

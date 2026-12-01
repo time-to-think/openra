@@ -26,6 +26,23 @@ namespace OpenRA
 		public static bool IsScriptedMatch(World world) =>
 			scriptedMatch?.RecordsResult == true && world.Type == WorldType.Regular && IsCurrentWorld(world);
 
+		public static bool HasScriptedSpectatorControls(World world) =>
+			scriptedMatch?.Launch is { Spectate: true, SpectatorControls: true, Unthrottled: false }
+			&& Settings.Game.Platform != "Null" && world.Type == WorldType.Regular && world.LocalPlayer == null
+			&& scriptedMatch.SpectatorOrderManager == OrderManager && IsCurrentWorld(world);
+
+		public static int GetScriptedSpectatorSpeed(World world) =>
+			HasScriptedSpectatorControls(world) ? scriptedMatch.SpectatorSpeed : 1;
+
+		public static void SetScriptedSpectatorSpeed(World world, int speed)
+		{
+			if (speed is not (1 or 2 or 4 or 8))
+				throw new ArgumentOutOfRangeException(nameof(speed));
+
+			if (HasScriptedSpectatorControls(world))
+				scriptedMatch.SpectatorSpeed = speed;
+		}
+
 		public static bool IsSeededUnthrottledMatch(World world) =>
 			ScriptedSeed != null && scriptedMatch.Launch.Unthrottled && world.Type == WorldType.Regular && IsCurrentWorld(world);
 
@@ -74,6 +91,8 @@ namespace OpenRA
 			match.Begin();
 			match.CancelLobbySetup = StartLocalLobby(match.Map, match.Orders, match.Seed,
 				recordReplay: match.Launch.Episodes == null, mapStatusCache: match.MapStatusCache);
+			if (match.Launch.SpectatorControls)
+				match.SpectatorOrderManager = OrderManager;
 		}
 
 		static void CheckScriptedMatch()

@@ -840,7 +840,7 @@ namespace OpenRA
 			// value.
 			const int MaxLogicTicksBehind = 250;
 
-			// Try to maintain at least this many FPS during replays, even if it slows down logic.
+			// Try to maintain at least this many FPS during accelerated playback, even if it slows down logic.
 			// However, if the user has enabled a framerate limit that is even lower
 			// than this, then that limit will be used.
 			const int MinReplayFps = 10;
@@ -861,13 +861,14 @@ namespace OpenRA
 
 				var logicInterval = Ui.Timestep;
 				var logicWorld = worldRenderer?.World;
+				var acceleratedSpectator = logicWorld != null && GetScriptedSpectatorSpeed(logicWorld) > 1;
 
 				// ReplayTimestep = 0 means the replay is paused: we need to keep logicInterval as UI.Timestep to avoid breakage
 				if (logicWorld != null && (!logicWorld.IsReplay || logicWorld.ReplayTimestep != 0))
 					logicInterval = logicWorld == OrderManager.World ? OrderManager.SuggestedTimestep : logicWorld.Timestep;
 
 				// Ideal time between screen updates
-				var renderInterval = logicInterval;
+				var renderInterval = acceleratedSpectator ? logicWorld.Timestep : logicInterval;
 				if (!Settings.Graphics.CapFramerateToGameFps)
 				{
 					var maxFramerate = Settings.Graphics.CapFramerate ? Settings.Graphics.MaxFramerate.Clamp(1, 1000) : 1000;
@@ -900,7 +901,7 @@ namespace OpenRA
 						LogicTick();
 
 						// Force at least one render per tick during regular gameplay
-						if (OrderManager.World != null && !OrderManager.World.IsLoadingGameSave && !OrderManager.World.IsReplay)
+						if (!acceleratedSpectator && OrderManager.World != null && !OrderManager.World.IsLoadingGameSave && !OrderManager.World.IsReplay)
 							renderBeforeNextTick = true;
 					}
 
