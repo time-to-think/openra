@@ -51,6 +51,9 @@ namespace OpenRA.Mods.Common.Traits
 		[Desc("Delay between the game over condition being met, and the game actually ending, in milliseconds.")]
 		public readonly int GameOverDelay = 1500;
 
+		[Desc("End scripted matches that record a result on the frame when the game over condition is met.")]
+		public readonly bool EndScriptedMatchAtFrameEnd = false;
+
 		[NotificationReference("Speech")]
 		public readonly string WinNotification = null;
 
@@ -164,7 +167,8 @@ namespace OpenRA.Mods.Common.Traits
 		void CheckIfGameIsOver(Player player)
 		{
 			var gameOver = player.World.Players.All(p => p.NonCombatant || p.WinState != WinState.Undefined || !p.HasObjectives);
-			if (gameOver && Game.IsSeededUnthrottledMatch(player.World))
+			if (gameOver && (Game.IsSeededUnthrottledMatch(player.World)
+				|| (Info.EndScriptedMatchAtFrameEnd && Game.IsScriptedMatch(player.World))))
 				player.World.AddFrameEndTask(w => w.EndGame());
 			else if (gameOver)
 			{

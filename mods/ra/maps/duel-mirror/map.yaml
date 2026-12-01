@@ -66,6 +66,8 @@ Rules:
 			TimeLimitLocked: True
 			TimeLimitDropdownVisible: False
 	Player:
+		MissionObjectives:
+			EndScriptedMatchAtFrameEnd: True
 		Shroud:
 			FogCheckboxEnabled: False
 			FogCheckboxLocked: True

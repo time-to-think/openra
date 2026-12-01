@@ -29,6 +29,8 @@ $support = Join-Path $PWD 'Support/rl'
 dotnet bin/OpenRA.dll Game.Mod=ra Game.Platform=Null "Engine.EngineDir=$PWD" "Engine.SupportDir=$support" Launch.Map=duel-mirror Launch.Spectate=true Launch.Bots=Multi0:external,Multi1:external Launch.Unthrottled=true Launch.Seed=123 Launch.MaxTicks=3000 Launch.Episodes=2 "Launch.ResultFile=$support/mirror.jsonl" "Launch.SyncTrace=$support/mirror.csv"
 ```
 
+Scripted matches that record a result on this map end on the same simulation tick as the victory condition, including when the game runs at normal speed in a window. For live observation, omit both `Game.Platform=Null` and `Launch.Unthrottled=true`. Keep `Launch.Spectate=true`.
+
 Use fresh output paths for a repeat and keep the build, map, seed, tick settings and per-slot action sequence fixed when comparing sync traces. For policy comparisons, repeat the same seed set with the policies assigned to the opposite slots and interpret each result relative to policy assignment.
 
 ## Launching a duel
