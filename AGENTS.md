@@ -27,7 +27,7 @@
 ## Branch workflow
 
 - Use `upstream/develop` as the primary integration branch and the default target for local development. Keep the personal fork's `develop` synchronized by fast-forwarding it from `upstream/develop`.
-- Do not perform routine code work directly on `develop`. Create a dedicated `feature/<short-topic>` branch from the latest `upstream/develop`, keep its scope focused, push it to `origin`, and merge it into `time-to-think/openra:develop` through a pull request.
+- Do not perform routine code work directly on `develop`. Create a dedicated `feature/<short-topic>` branch from the latest `upstream/develop` and publish it with `git push origin <branch>`. Open or merge a pull request into `upstream/develop` only when upstream integration is explicitly requested.
 - Update a feature branch from `upstream/develop` before integration when needed, and resolve conflicts without discarding canonical-compatible behavior.
 
 ## Source file size
