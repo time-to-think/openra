@@ -24,7 +24,7 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			var wallet = player.PlayerActor.TraitOrDefault<PlayerResources>();
 			var harvesters = observedActors.Where(CanHarvest)
-				.Select(a => (Harvester: a.Trait<Harvester>(), Mobile: a.Trait<Mobile>())).ToArray();
+				.Select(a => (a.ActorID, Harvester: a.Trait<Harvester>(), Mobile: a.Trait<Mobile>())).ToArray();
 			var resourceCells = harvesters.Length == 0 ? [] : World.Map.AllCells
 				.Where(c => IsVisible(c) && harvesters.Any(h => CanHarvestCell(h.Harvester, h.Mobile, c))).Select(CellView).ToArray();
 
@@ -35,7 +35,18 @@ namespace OpenRA.Mods.Common.Traits
 				.Select(q => QueueView(q.Trait, wallet))
 				.ToArray();
 
-			return new { cash = wallet?.Cash ?? 0, resources = wallet?.Resources ?? 0, earned = wallet?.Earned ?? 0, spent = wallet?.Spent ?? 0, resourceCells, queues };
+			var harvesterDeliveries = harvesters.Select(h => new { actor = h.ActorID, delivered = h.Harvester.DeliveredResources }).ToArray();
+
+			return new
+			{
+				cash = wallet?.Cash ?? 0,
+				resources = wallet?.Resources ?? 0,
+				earned = wallet?.Earned ?? 0,
+				spent = wallet?.Spent ?? 0,
+				resourceCells,
+				queues,
+				harvesterDeliveries
+			};
 		}
 
 		object QueueView(ProductionQueue queue, PlayerResources wallet)

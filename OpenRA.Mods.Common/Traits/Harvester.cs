@@ -123,6 +123,7 @@ namespace OpenRA.Mods.Common.Traits
 			base.Created(self);
 		}
 
+		public int DeliveredResources { get; private set; }
 		public bool IsFull => storesResources.All(sr => sr.ContentsSum >= sr.Capacity);
 		public bool IsEmpty => storesResources.All(sr => sr.ContentsSum == 0);
 		public int Fullness => storesResources.Sum(sr => sr.ContentsSum * 100 / sr.Capacity) / storesResources.Length;
@@ -192,6 +193,7 @@ namespace OpenRA.Mods.Common.Traits
 						continue;
 
 					sr.RemoveResource(c.Key, accepted);
+					DeliveredResources += accepted;
 					currentUnloadTicks = Info.BaleUnloadDelay;
 					UpdateCondition(self);
 					return false;
