@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using NUnit.Framework;
+using OpenRA.Network;
 
 namespace OpenRA.Test
 {
@@ -44,6 +45,20 @@ namespace OpenRA.Test
 			var launch = new LaunchArguments(new Arguments($"Launch.Bots={bots}"));
 			var exception = Assert.Throws<ArgumentException>(() => ScriptedLobby.BuildOrders(launch, 0, ["Multi0"], ["rush"]));
 			Assert.That(exception.Message, Does.Contain(error));
+		}
+
+		[Test]
+		public void RestoresIndependentEpisodeLobby()
+		{
+			var initial = new Session();
+			initial.Clients.Add(new Session.Client { Index = 7, Slot = "Multi0" });
+			var snapshot = initial.Serialize();
+			var first = ScriptedLobby.Restore(snapshot, 123);
+			first.Clients.Clear();
+			var second = ScriptedLobby.Restore(snapshot, 124);
+			Assert.That(first.GlobalSettings.RandomSeed, Is.EqualTo(123));
+			Assert.That(second.GlobalSettings.RandomSeed, Is.EqualTo(124));
+			Assert.That(second.ClientWithIndex(7).Slot, Is.EqualTo("Multi0"));
 		}
 
 		[Test]

@@ -190,11 +190,13 @@ namespace OpenRA
 			if (preview.Status != MapStatus.Available)
 				throw new InvalidDataException($"Invalid map uid: {uid}");
 
-			StartGame(preview.ToMap(), type);
+			StartGame(preview.ToMap(type == WorldType.Regular && uid == scriptedMatch?.Map ? scriptedMatch.Sequences : null), type);
 		}
 
 		internal static void StartGame(Map map, WorldType type)
 		{
+			var batch = GetHeadlessBatch(map, type);
+
 			// Dispose of the old world before creating a new one.
 			worldRenderer?.Dispose();
 
@@ -203,7 +205,9 @@ namespace OpenRA
 
 			using (new PerfTimer("NewWorld"))
 			{
-				ModData.PrepareMap(map);
+				ModData.PrepareMap(map, batch?.Sequences != null);
+				if (batch != null)
+					batch.Sequences = map.RetainSequences();
 
 				// The depth buffer needs to be initialized with enough range to cover:
 				//  - the height of the screen
@@ -225,13 +229,15 @@ namespace OpenRA
 			worldRenderer = new WorldRenderer(ModData, OrderManager.World);
 
 			// Proactively collect memory during loading to reduce peak memory.
-			GC.Collect();
+			if (batch == null)
+				GC.Collect();
 
 			using (new PerfTimer("LoadComplete"))
 				OrderManager.World.LoadComplete(worldRenderer);
 
 			// Proactively collect memory during loading to reduce peak memory.
-			GC.Collect();
+			if (batch == null)
+				GC.Collect();
 
 			if (OrderManager.GameStarted)
 				return;
@@ -250,8 +256,11 @@ namespace OpenRA
 			// - We can remove any fragmentation in the LOH caused by temporary loading garbage.
 			// - A loading screen is visible, so a delay won't matter to the user.
 			//   Much better to clean up now then to drop frames during gameplay for GC pauses.
-			GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
-			GC.Collect();
+			if (batch == null)
+			{
+				GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+				GC.Collect();
+			}
 
 			// PostLoadComplete is designed for anything that should trigger at the very end of loading.
 			// e.g. audio notifications that the game is starting.
