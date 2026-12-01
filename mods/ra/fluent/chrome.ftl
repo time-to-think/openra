@@ -1,4 +1,7 @@
 ## ingame-observer.yaml
+label-scripted-observer-army = Army
+label-scripted-observer-harvesters = Harvesters
+label-scripted-observer-buildings = Buildings
 label-economy-stats-harvesters-header = Harvesters
 label-economy-stats-derricks-header = Oil Derricks
 
