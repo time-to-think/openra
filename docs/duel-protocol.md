@@ -37,6 +37,12 @@ Use fresh output paths for a repeat and keep the build, map, seed, tick settings
 
 Use `Launch.Map=economy-easy` with `Launch.Bots=Multi0:external,Multi1:normal` to continue the economy task against a defended outpost. Multi0 starts with zero credits, a construction yard, a power plant, a refinery, and an idle harvester. The seed selects the harvester's starting cell and the outpost's location. Multi1 starts with a damaged power plant, a barracks, a rifle infantry defender, and 100 credits. The normal bot can spend those credits to train one more rifle infantry. The outpost has no source of income or repair. Stock conquest ends when either side loses all required units and structures, with short game disabled.
 
+## Economy Timing and Economy Invest
+
+Both maps use `Launch.Bots=Multi0:external,Multi1:normal`. On `economy-timing`, Multi0 must harvest and build a barracks. A seed selects a nearby exposed outpost or a distant outpost with two rifle infantry guards. The outpost's barracks periodically receives funds for native rifle production, and standard conquest counts units and buildings.
+
+On `economy-invest`, Multi0 starts with a harvester, refinery, barracks, war factory, and 500 credits. The war factory can build a second harvester for 500 credits, which is also the price of five rifle infantry. Multi1 starts with no credits and uses its own harvester's income for native rifle production. The seed selects whether the opponent starts with a damaged barracks or a repaired barracks guarded by five rifle infantry. Surviving rifles start advancing toward the opposing base 30 game seconds in, and new rifle infantry follow. Short-game conquest counts required buildings. An external tick cap can stop a game sooner. Vary `Launch.MaxTicks` on the same seeds to compare one opening across time horizons.
+
 ## Launching a duel
 
 Build OpenRA and install Red Alert assets in the support directory. Start your trainer on port 47001, then run the following from the repository root in PowerShell. Create the support directory first and choose unused output file names for a fresh run.
@@ -116,6 +122,7 @@ Orders are processed in array order. The first valid order for an owned live act
 A map can enable the v1 economy extension with `EnableEconomy: true` on the external `PolicyBot` trait. An enabled observation adds the top-level `economy` object. The object is absent on maps that leave the option off.
 
 - `cash` and `resources` report the current balance split between cash and stored resources. `earned` and `spent` are cumulative player economy counters over the episode.
+- `harvesterDeliveries` lists `actor` and `delivered` for each owned active harvester. `delivered` is the cumulative number of resource units the harvester has unloaded during its lifetime. The list omits enemy, destroyed, and disabled harvesters. This counter measures units. Economy income depends on the resource prices and refinery rules, so use the player's `earned` counter to measure credits.
 - `resourceCells` lists currently visible `{ "x": 11, "y": 15 }` cells containing a resource that an owned active harvester can collect. An owned active harvester adds `harvest` to its `legalActions`.
 - `queues` lists owned active production queues. Each queue has `actor` (the queue holder's actor ID), `type` (ruleset queue name), `buildable` (actor type names that meet the current prerequisites, affordability and queue, item and build limits), `current` (the current item name, or null), `ready` (the current item's completion flag), and `placementCells` (legal `{ "x": 8, "y": 6 }` top-left cells for a completed building). Classic queues use the player actor as `actor`. That ID is available in this list and does not require an entry in `actors`.
 
