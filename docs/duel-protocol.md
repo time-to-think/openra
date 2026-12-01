@@ -43,6 +43,10 @@ Both maps use `Launch.Bots=Multi0:external,Multi1:normal`. On `economy-timing`, 
 
 On `economy-invest`, Multi0 starts with a harvester, refinery, barracks, war factory, and 500 credits. The war factory can build a second harvester for 500 credits, which is also the price of five rifle infantry. Multi1 starts with no credits and uses its own harvester's income for native rifle production. The seed selects whether the opponent starts with a damaged barracks or a repaired barracks guarded by five rifle infantry. Surviving rifles start advancing toward the opposing base 30 game seconds in, and new rifle infantry follow. Short-game conquest counts required buildings. An external tick cap can stop a game sooner. Vary `Launch.MaxTicks` on the same seeds to compare one opening across time horizons.
 
+## Economy Mirror
+
+Use `Launch.Map=economy-mirror` with `Launch.Bots=Multi0:external,Multi1:external` for head-to-head economy training. Each Soviet slot starts with 500 credits, a full-health power plant, refinery, barracks, war factory, and one harvester. The map reflects the bases and ore across the center line, with an equally long route from each harvester to the nearest ore and back to its refinery's south dock. Both slots can spend their starting cash on a second harvester or five rifle infantry. Production, harvesting, and short-game conquest run through the engine, with no scripted reinforcements or income. Start an external-policy listener per slot as in Duel Mirror. Choose `normal` for an AI-controlled slot, and use `Launch.MaxTicks` to cap an episode.
+
 ## Launching a duel
 
 Build OpenRA and install Red Alert assets in the support directory. Start your trainer on port 47001, then run the following from the repository root in PowerShell. Create the support directory first and choose unused output file names for a fresh run.
