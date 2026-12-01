@@ -33,6 +33,10 @@ Scripted matches that record a result on this map end on the same simulation tic
 
 Use fresh output paths for a repeat and keep the build, map, seed, tick settings and per-slot action sequence fixed when comparing sync traces. For policy comparisons, repeat the same seed set with the policies assigned to the opposite slots and interpret each result relative to policy assignment.
 
+## Economy Easy
+
+Use `Launch.Map=economy-easy` with `Launch.Bots=Multi0:external,Multi1:normal` to continue the economy task against a defended outpost. Multi0 starts with zero credits, a construction yard, a power plant, a refinery, and an idle harvester. The seed selects the harvester's starting cell and the outpost's location. Multi1 starts with a damaged power plant, a barracks, a rifle infantry defender, and 100 credits. The normal bot can spend those credits to train one more rifle infantry. The outpost has no source of income or repair. Stock conquest ends when either side loses all required units and structures, with short game disabled.
+
 ## Launching a duel
 
 Build OpenRA and install Red Alert assets in the support directory. Start your trainer on port 47001, then run the following from the repository root in PowerShell. Create the support directory first and choose unused output file names for a fresh run.
@@ -132,6 +136,8 @@ The same one-order-per-actor rule applies to economy commands, including when mu
 ```
 
 `reason` is `gameover`, `timeout` for the world tick limit, or `error`. Outcome is from the external slot's perspective and can be `win`, `loss` or `draw`. The end frame carries any outstanding order rejections. A failed connection may close without receiving an end frame. The scripted result file records engine-side errors.
+
+On economy-enabled maps, a `gameover` or `timeout` end frame includes `finalObservation`, a complete observation with the same episode, end tick, and visibility limits. Its actors and economy reflect the end-of-frame state. The trainer uses this snapshot for terminal accounting and sends no action. End frames for errors and maps without the economy extension omit the field.
 
 ## Protocol tests
 

@@ -12,6 +12,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -119,23 +120,24 @@ namespace OpenRA.Mods.Common.Traits
 					_ => "draw"
 				};
 
-				connection.End(new
-				{
-					kind = "end",
-					version = DuelPolicyProtocol.Version,
-					slot = Slot,
-					episode = connection.Episode,
-					tick = world.WorldTick,
-					reason,
-					outcome,
-					rejectedOrders
-				});
+				var finalObservation = economy != null && reason != "error"
+					? PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), rejectedOrders, economy)
+					: null;
+
+				connection.End(new EndFrame(
+					"end", DuelPolicyProtocol.Version, Slot, connection.Episode, world.WorldTick,
+					reason, outcome, rejectedOrders, finalObservation));
 			}
 			catch (Exception e) when (IsPolicyError(e))
 			{
 				Fail(e);
 			}
 		}
+
+		sealed record EndFrame(
+			string Kind, int Version, string Slot, int Episode, int Tick, string Reason, string Outcome,
+			RejectedPolicyOrder[] RejectedOrders,
+			[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object FinalObservation);
 
 		static bool IsPolicyError(Exception e) =>
 			e is IOException or InvalidDataException or JsonException or System.Net.Sockets.SocketException or OperationCanceledException;
