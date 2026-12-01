@@ -1,0 +1,87 @@
+MapFormat: 12
+
+RequiresMod: ra
+
+Title: Duel Dodge
+
+Author: OpenRA
+
+Tileset: TEMPERAT
+
+MapSize: 26,26
+
+Bounds: 1,1,24,24
+
+Visibility: 0
+
+Categories: Conquest
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: allies
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 9,12
+		Enemies: Multi1
+	PlayerReference@Multi1:
+		Name: Multi1
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 16,12
+		Enemies: Multi0
+
+Actors:
+	ChallengerUnit: ttnk
+		Owner: Multi0
+		Facing: 0
+		Location: 9,12
+	OpponentUnit: ca
+		Owner: Multi1
+		Facing: 256
+		TurretFacing@PRIMARY: 0
+		TurretFacing@SECONDARY: 384
+		Location: 16,12
+
+Rules:
+	World:
+		LuaScript:
+			Scripts: duel-dodge.lua
+		-MapStartingLocations:
+		-SpawnStartingUnits:
+		CrateSpawner:
+			CheckboxEnabled: False
+			CheckboxLocked: True
+			CheckboxVisible: False
+		MapOptions:
+			ShortGameCheckboxEnabled: False
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False
+		TimeLimitManager:
+			TimeLimitDefault: 0
+			TimeLimitLocked: True
+			TimeLimitDropdownVisible: False
+	Player:
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			FogCheckboxVisible: False
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+			ExploredMapCheckboxVisible: False
+		PolicyBot@external:
+			Type: external
+			Name: bot-duel-external
+		DummyBot@duel-auto:
+			Type: duel-auto
+			Name: bot-duel-auto
+
+FluentMessages: map.ftl

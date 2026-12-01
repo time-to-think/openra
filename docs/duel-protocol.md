@@ -4,6 +4,18 @@ A scripted Red Alert duel can select the `external` bot for either or both map s
 
 The 24 x 24 clear arena starts a stock Flak Truck in Multi0 at cell (9, 12) and a stock V2 Launcher in Multi1 at (14, 12). Fog is off and the map is fully explored. The duel-auto bot issues no orders. Its unit uses the stock AI stance, AttackAnything. Destroying the opposing unit wins. Reaching the tick limit with both units alive gives a draw.
 
+## Duel Dodge
+
+Use `Launch.Map=duel-dodge` with `Launch.Bots=Multi0:external,Multi1:duel-auto` for the sustained dodge task. The 24 x 24 arena has dry land in columns 1 through 10 and water in columns 11 through 24. Fog is disabled. Multi0 controls a stock Tesla Tank and Multi1 controls a stock Cruiser. A unit death ends the match. If both units survive until the tick limit, the match is a draw. The example's 3000-tick limit also works for this map.
+
+The map script draws from the seeded world RNG. The tank starts at x=9 or 10, y=5 through 20. The cruiser starts at x=16 and at most one row above or below the tank. It holds fire for 6 through 36 ticks and then uses its stock AI stance, `AttackAnything`. Its two turrets start at body-relative facings 0 and 384, so their two-shell bursts can arrive separately. The map uses the stock unit and weapon rules.
+
+For a trainer using protocol v1:
+
+- Select the tank's ground weapon `TTankZap` by name or supported target. It has range 7168 world units and a 120-tick reload. Once fired, it applies damage on its first effect tick. The cruiser's `8Inch` shells take time to travel and keep their launch-time destination.
+- Read the own actor's `terrain` patch to mask moves onto water. A two-cell offset selects an entry directly in the 5 x 5 patch. The action indices and coordinate units are unchanged.
+- Consume the variable-length `projectiles` list. The cruiser has two turrets and each fires a two-round burst, so an encoder that retains only two bullets can discard incoming shells. Each observation contains every currently visible Bullet. A decision at interval 2 spans two simulation ticks.
+
 ## Launching a duel
 
 Build OpenRA and install Red Alert assets in the support directory. Start your trainer on port 47001, then run the following from the repository root in PowerShell. Create the support directory first and choose unused output file names for a fresh run.
