@@ -23,9 +23,10 @@ namespace OpenRA.Mods.Common.Traits
 		public object CreateView(IEnumerable<Actor> observedActors)
 		{
 			var wallet = player.PlayerActor.TraitOrDefault<PlayerResources>();
-			var harvesters = observedActors.Where(CanHarvest).Select(a => a.Trait<Harvester>()).ToArray();
+			var harvesters = observedActors.Where(CanHarvest)
+				.Select(a => (Harvester: a.Trait<Harvester>(), Mobile: a.Trait<Mobile>())).ToArray();
 			var resourceCells = harvesters.Length == 0 ? [] : World.Map.AllCells
-				.Where(c => IsVisible(c) && harvesters.Any(h => h.CanHarvestCell(c))).Select(CellView).ToArray();
+				.Where(c => IsVisible(c) && harvesters.Any(h => CanHarvestCell(h.Harvester, h.Mobile, c))).Select(CellView).ToArray();
 
 			var queues = World.ActorsWithTrait<ProductionQueue>()
 				.Where(q => IsActive(q.Trait))
@@ -64,14 +65,16 @@ namespace OpenRA.Mods.Common.Traits
 			actor.Owner == player && actor.TraitOrDefault<Harvester>() is { IsTraitDisabled: false } &&
 			actor.TraitOrDefault<Mobile>() is { IsTraitDisabled: false, IsTraitPaused: false };
 
+		static bool CanHarvestCell(Harvester harvester, Mobile mobile, CPos cell) =>
+			harvester.CanHarvestCell(cell) && mobile.CanExistInCell(cell);
+
 		public string Harvest(Actor actor, DuelPolicyOrder request, out Order order)
 		{
 			order = null;
 			if (!request.TryGetMoveCell(out var cell) || !IsVisible(cell))
 				return "invalid-cell";
 
-			if (!CanHarvest(actor) || !actor.Trait<Harvester>().CanHarvestCell(cell) ||
-				!actor.Trait<Mobile>().CanExistInCell(cell))
+			if (!CanHarvest(actor) || !CanHarvestCell(actor.Trait<Harvester>(), actor.Trait<Mobile>(), cell))
 				return "cannot-harvest";
 
 			order = new Order("Harvest", actor, Target.FromCell(World, cell), false);
@@ -133,7 +136,7 @@ namespace OpenRA.Mods.Common.Traits
 		static bool CanProduce(ProductionQueue queue, ActorInfo item, PlayerResources wallet)
 		{
 			// An ordinary StartProduction order carries the item and actor but no queue type.
-			return wallet != null && queue.GetProductionCost(item) <= wallet.GetCashAndResources() &&
+			return wallet != null && queue.GetProductionCost(item) <= wallet.GetCashAndResources() && queue.RemainingProductionSlots(item) > 0 &&
 				!queue.Actor.TraitsImplementing<ProductionQueue>().Any(q => q != queue && q.BuildableItems().Contains(item));
 		}
 

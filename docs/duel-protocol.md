@@ -113,13 +113,15 @@ A map can enable the v1 economy extension with `EnableEconomy: true` on the exte
 
 - `cash` and `resources` report the current balance split between cash and stored resources. `earned` and `spent` are cumulative player economy counters over the episode.
 - `resourceCells` lists currently visible `{ "x": 11, "y": 15 }` cells containing a resource that an owned active harvester can collect. An owned active harvester adds `harvest` to its `legalActions`.
-- `queues` lists owned active production queues. Each queue has `actor` (the queue holder's actor ID), `type` (ruleset queue name), `buildable` (affordable actor type names that the queue can produce with current prerequisites), `current` (the current item name, or null), `ready` (the current item's completion flag), and `placementCells` (legal `{ "x": 8, "y": 6 }` top-left cells for a completed building). Classic queues use the player actor as `actor`. That ID is available in this list and does not require an entry in `actors`.
+- `queues` lists owned active production queues. Each queue has `actor` (the queue holder's actor ID), `type` (ruleset queue name), `buildable` (actor type names that meet the current prerequisites, affordability and queue, item and build limits), `current` (the current item name, or null), `ready` (the current item's completion flag), and `placementCells` (legal `{ "x": 8, "y": 6 }` top-left cells for a completed building). Classic queues use the player actor as `actor`. That ID is available in this list and does not require an entry in `actors`.
 
 | Action | Fields besides `actor` | Effect |
 | --- | --- | --- |
 | `harvest` | `x`, `y` | Orders an owned harvester to start collecting at a visible, compatible resource cell. Normal harvesting, transport, and deposit run as engine activities. |
-| `produce` | `queue`, `item` | Queues one actor type on the named owned active queue. The bridge requires current prerequisites and the full production cost in the balance. The queue enforces its regular limits, payments, build time, and exit rules. |
+| `produce` | `queue`, `item` | Queues one actor type on the named owned active queue. The bridge requires current prerequisites and the full production cost in the balance. The queue enforces its regular limits, payments, build time, and exit rules when the order resolves. |
 | `place` | `queue`, `item`, `x`, `y` | Orders placement of the named completed building at its visible top-left cell. Its entire footprint must be visible and current placement rules must allow it. The engine rechecks placement when processing the order. |
+
+Affordability and limits reflect the snapshot at the time of the decision. Production orders on different queue holders can compete for the same funds. Native order processing decides which orders can start, and payment timing follows the queue rules.
 
 The same one-order-per-actor rule applies to economy commands, including when multiple classic queues share their holder. Invalid queue selectors and unknown item names report `invalid-queue` and `invalid-item`. Unsupported harvesters or resource types, unavailable production orders, and buildings that are unavailable for placement report `cannot-harvest`, `cannot-produce`, or `cannot-place`. Invalid or invisible target cells report `invalid-cell`.
 
