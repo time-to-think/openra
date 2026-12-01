@@ -1,0 +1,83 @@
+MapFormat: 12
+
+RequiresMod: ra
+
+Title: Duel Mirror
+
+Author: OpenRA
+
+Tileset: TEMPERAT
+
+MapSize: 26,26
+
+Bounds: 1,1,24,24
+
+Visibility: 0
+
+Categories: Conquest
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: allies
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 9,12
+		Enemies: Multi1
+	PlayerReference@Multi1:
+		Name: Multi1
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 16,13
+		Enemies: Multi0
+
+Actors:
+	Multi0Unit: ftrk
+		Owner: Multi0
+		Location: 9,12
+		Facing: 768
+	Multi1Unit: ftrk
+		Owner: Multi1
+		Location: 16,13
+		Facing: 256
+
+Rules:
+	World:
+		-MapStartingLocations:
+		-SpawnStartingUnits:
+		CrateSpawner:
+			CheckboxEnabled: False
+			CheckboxLocked: True
+			CheckboxVisible: False
+		MapOptions:
+			ShortGameCheckboxEnabled: False
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False
+		TimeLimitManager:
+			TimeLimitDefault: 0
+			TimeLimitLocked: True
+			TimeLimitDropdownVisible: False
+	Player:
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			FogCheckboxVisible: False
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+			ExploredMapCheckboxVisible: False
+		PolicyBot@external:
+			Type: external
+			Name: bot-duel-external
+		DummyBot@duel-auto:
+			Type: duel-auto
+			Name: bot-duel-auto
+
+FluentMessages: map.ftl
