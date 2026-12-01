@@ -16,6 +16,23 @@ For a trainer using protocol v1:
 - Read the own actor's `terrain` patch to mask moves onto water. A two-cell offset selects an entry directly in the 5 x 5 patch. The action indices and coordinate units are unchanged.
 - Consume the variable-length `projectiles` list. The cruiser has two turrets and each fires a two-round burst, so an encoder that retains only two bullets can discard incoming shells. Each observation contains every currently visible Bullet. A decision at interval 2 spans two simulation ticks.
 
+## Duel Mirror
+
+Use `Launch.Map=duel-mirror` for a symmetric Flak Truck duel. The 24 x 24 clear arena starts a stock Flak Truck at (9, 12) for Multi0 and at (16, 13) for Multi1. The positions and opposite body facings are related by a 180-degree rotation around the playable area's center. Both slots use the same stock unit, weapon, and faction rules. Fog is off and the map is fully explored. If only one unit survives, its slot wins. Simultaneous destruction gives each slot a loss in the engine result and end frame. Reaching the tick limit with both units alive gives a draw in the end frame. You can select `duel-auto` for either slot to let the unit use stock auto-targeting without issuing orders.
+
+Build OpenRA and install Red Alert assets in the support directory. To compare two external policies, start a listener for each slot before launching the match. Each listener handles observations and episode-end frames on its own connection. Run this example from the repository root in PowerShell.
+
+```powershell
+$env:OPENRA_POLICY_PORT_Multi0 = '47001'
+$env:OPENRA_POLICY_PORT_Multi1 = '47002'
+$support = Join-Path $PWD 'Support/rl'
+dotnet bin/OpenRA.dll Game.Mod=ra Game.Platform=Null "Engine.EngineDir=$PWD" "Engine.SupportDir=$support" Launch.Map=duel-mirror Launch.Spectate=true Launch.Bots=Multi0:external,Multi1:external Launch.Unthrottled=true Launch.Seed=123 Launch.MaxTicks=3000 Launch.Episodes=2 "Launch.ResultFile=$support/mirror.jsonl" "Launch.SyncTrace=$support/mirror.csv"
+```
+
+Scripted matches that record a result on this map end on the same simulation tick as the victory condition, including when the game runs at normal speed in a window. For live observation, omit both `Game.Platform=Null` and `Launch.Unthrottled=true`. Keep `Launch.Spectate=true`.
+
+Use fresh output paths for a repeat and keep the build, map, seed, tick settings and per-slot action sequence fixed when comparing sync traces. For policy comparisons, repeat the same seed set with the policies assigned to the opposite slots and interpret each result relative to policy assignment.
+
 ## Launching a duel
 
 Build OpenRA and install Red Alert assets in the support directory. Start your trainer on port 47001, then run the following from the repository root in PowerShell. Create the support directory first and choose unused output file names for a fresh run.
