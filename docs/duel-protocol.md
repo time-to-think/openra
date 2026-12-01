@@ -29,9 +29,23 @@ $support = Join-Path $PWD 'Support/rl'
 dotnet bin/OpenRA.dll Game.Mod=ra Game.Platform=Null "Engine.EngineDir=$PWD" "Engine.SupportDir=$support" Launch.Map=duel-mirror Launch.Spectate=true Launch.Bots=Multi0:external,Multi1:external Launch.Unthrottled=true Launch.Seed=123 Launch.MaxTicks=3000 Launch.Episodes=2 "Launch.ResultFile=$support/mirror.jsonl" "Launch.SyncTrace=$support/mirror.csv"
 ```
 
-Scripted matches that record a result on this map end on the same simulation tick as the victory condition, including when the game runs at normal speed in a window. For live observation, omit both `Game.Platform=Null` and `Launch.Unthrottled=true`. Keep `Launch.Spectate=true`.
+Scripted matches that record a result on this map end on the same simulation tick as the victory condition, including when the game runs in a window. For live observation, omit both `Game.Platform=Null` and `Launch.Unthrottled=true`. Keep `Launch.Spectate=true` and add `Graphics.Mode=Windowed Graphics.WindowedSize=1280,800 Launch.SpectatorControls=true`. The observer starts with an overview of the playable area and can switch between 1×, 2×, 4×, 8×, 20×, and 40× in the sidebar. These controls change wall-clock pacing only. The lobby game speed, simulation ticks, and external-policy decision cadence stay fixed.
 
 Use fresh output paths for a repeat and keep the build, map, seed, tick settings and per-slot action sequence fixed when comparing sync traces. For policy comparisons, repeat the same seed set with the policies assigned to the opposite slots and interpret each result relative to policy assignment.
+
+## Economy Easy
+
+Use `Launch.Map=economy-easy` with `Launch.Bots=Multi0:external,Multi1:normal` to continue the economy task against a defended outpost. Multi0 starts with zero credits, a construction yard, a power plant, a refinery, and an idle harvester. The seed selects the harvester's starting cell and the outpost's location. Multi1 starts with a damaged power plant, a barracks, a rifle infantry defender, and 100 credits. The normal bot can spend those credits to train one more rifle infantry. The outpost has no source of income or repair. Stock conquest ends when either side loses all required units and structures, with short game disabled.
+
+## Economy Timing and Economy Invest
+
+Both maps use `Launch.Bots=Multi0:external,Multi1:normal`. On `economy-timing`, Multi0 must harvest and build a barracks. A seed selects a nearby exposed outpost or a distant outpost with two rifle infantry guards. The outpost's barracks periodically receives funds for native rifle production, and standard conquest counts units and buildings.
+
+On `economy-invest`, Multi0 starts with a harvester, refinery, barracks, war factory, and 500 credits. The war factory can build a second harvester for 500 credits, which is also the price of five rifle infantry. Multi1 starts with no credits and uses its own harvester's income for native rifle production. The seed selects whether the opponent starts with a damaged barracks or a repaired barracks guarded by five rifle infantry. Surviving rifles start advancing toward the opposing base 30 game seconds in, and new rifle infantry follow. Short-game conquest counts required buildings. An external tick cap can stop a game sooner. Vary `Launch.MaxTicks` on the same seeds to compare one opening across time horizons.
+
+## Economy Mirror
+
+Use `Launch.Map=economy-mirror` with `Launch.Bots=Multi0:external,Multi1:external` for head-to-head economy training. Each Soviet slot starts with 500 credits, a full-health power plant, refinery, barracks, war factory, and one harvester. The map reflects the bases and ore across the center line, with an equally long route from each harvester to the nearest ore and back to its refinery's south dock. Both slots can spend their starting cash on a second harvester or five rifle infantry. Production, harvesting, and short-game conquest run through the engine, with no scripted reinforcements or income. Start an external-policy listener per slot as in Duel Mirror. Choose `normal` for an AI-controlled slot, and use `Launch.MaxTicks` to cap an episode.
 
 ## Launching a duel
 
@@ -107,6 +121,25 @@ The action header echoes the observation version, episode and tick. Send an empt
 
 Orders are processed in array order. The first valid order for an owned live actor is accepted. A subsequent valid order for that actor in the same action is rejected as `duplicate-actor`. The engine reports other rejected commands as `invalid-actor`, `invalid-action`, `invalid-cell`, `cannot-move`, `invalid-target` or `cannot-attack`. An absent, incorrectly typed, or out-of-range order field is handled as a rejected order when that field is required by its action. Rejected commands leave the actor's orders untouched. Malformed JSON, an invalid message envelope, an oversized reply, disconnect, or timeout ends the scripted run with an error result.
 
+## Economy extension
+
+A map can enable the v1 economy extension with `EnableEconomy: true` on the external `PolicyBot` trait. An enabled observation adds the top-level `economy` object. The object is absent on maps that leave the option off.
+
+- `cash` and `resources` report the current balance split between cash and stored resources. `earned` and `spent` are cumulative player economy counters over the episode.
+- `harvesterDeliveries` lists `actor` and `delivered` for each owned active harvester. `delivered` is the cumulative number of resource units the harvester has unloaded during its lifetime. The list omits enemy, destroyed, and disabled harvesters. This counter measures units. Economy income depends on the resource prices and refinery rules, so use the player's `earned` counter to measure credits.
+- `resourceCells` lists currently visible `{ "x": 11, "y": 15 }` cells containing a resource that an owned active harvester can collect. An owned active harvester adds `harvest` to its `legalActions`.
+- `queues` lists owned active production queues. Each queue has `actor` (the queue holder's actor ID), `type` (ruleset queue name), `buildable` (actor type names that meet the current prerequisites, affordability and queue, item and build limits), `current` (the current item name, or null), `ready` (the current item's completion flag), and `placementCells` (legal `{ "x": 8, "y": 6 }` top-left cells for a completed building). Classic queues use the player actor as `actor`. That ID is available in this list and does not require an entry in `actors`.
+
+| Action | Fields besides `actor` | Effect |
+| --- | --- | --- |
+| `harvest` | `x`, `y` | Orders an owned harvester to start collecting at a visible, compatible resource cell. Normal harvesting, transport, and deposit run as engine activities. |
+| `produce` | `queue`, `item` | Queues one actor type on the named owned active queue. The bridge requires current prerequisites and the full production cost in the balance. The queue enforces its regular limits, payments, build time, and exit rules when the order resolves. |
+| `place` | `queue`, `item`, `x`, `y` | Orders placement of the named completed building at its visible top-left cell. Its entire footprint must be visible and current placement rules must allow it. The engine rechecks placement when processing the order. |
+
+Affordability and limits reflect the snapshot at the time of the decision. Production orders on different queue holders can compete for the same funds. Native order processing decides which orders can start, and payment timing follows the queue rules.
+
+The same one-order-per-actor rule applies to economy commands, including when multiple classic queues share their holder. Invalid queue selectors and unknown item names report `invalid-queue` and `invalid-item`. Unsupported harvesters or resource types, unavailable production orders, and buildings that are unavailable for placement report `cannot-harvest`, `cannot-produce`, or `cannot-place`. Invalid or invisible target cells report `invalid-cell`.
+
 ## Episode end
 
 ```json
@@ -114,6 +147,8 @@ Orders are processed in array order. The first valid order for an owned live act
 ```
 
 `reason` is `gameover`, `timeout` for the world tick limit, or `error`. Outcome is from the external slot's perspective and can be `win`, `loss` or `draw`. The end frame carries any outstanding order rejections. A failed connection may close without receiving an end frame. The scripted result file records engine-side errors.
+
+On economy-enabled maps, a `gameover` or `timeout` end frame includes `finalObservation`, a complete observation with the same episode, end tick, and visibility limits. Its actors and economy reflect the end-of-frame state. The trainer uses this snapshot for terminal accounting and sends no action. End frames for errors and maps without the economy extension omit the field.
 
 ## Protocol tests
 

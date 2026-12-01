@@ -335,6 +335,29 @@ namespace OpenRA.Mods.Common.Traits
 			return ps.Buildable || developerMode.AllTech;
 		}
 
+		internal int RemainingProductionSlots(ActorInfo item)
+		{
+			if (developerMode.AllTech)
+				return int.MaxValue;
+
+			var buildLimit = item.TraitInfo<BuildableInfo>().BuildLimit;
+			var remaining = Info.QueueLimit > 0 ? Info.QueueLimit - Queue.Count : int.MaxValue;
+			if (Info.ItemLimit <= 0 && buildLimit <= 0)
+				return remaining;
+
+			var queued = Queue.Count(pi => pi.Item == item.Name);
+			if (Info.ItemLimit > 0)
+				remaining = Math.Min(remaining, Info.ItemLimit - queued);
+
+			if (buildLimit > 0)
+			{
+				var owned = Actor.World.ActorsHavingTrait<Buildable>().Count(a => a.Info.Name == item.Name && a.Owner == Actor.Owner);
+				remaining = Math.Min(remaining, buildLimit - (queued + owned));
+			}
+
+			return remaining;
+		}
+
 		void ITick.Tick(Actor self)
 		{
 			Tick(self);
@@ -464,26 +487,9 @@ namespace OpenRA.Mods.Common.Traits
 					if (BuildableItems().All(b => b.Name != order.TargetString))
 						return;
 
-					// Check if the player is trying to build more units that they are allowed
-					var fromLimit = int.MaxValue;
-					if (!developerMode.AllTech)
-					{
-						if (Info.QueueLimit > 0)
-							fromLimit = Info.QueueLimit - Queue.Count;
-
-						if (Info.ItemLimit > 0)
-							fromLimit = Math.Min(fromLimit, Info.ItemLimit - Queue.Count(i => i.Item == order.TargetString));
-
-						if (bi.BuildLimit > 0)
-						{
-							var inQueue = Queue.Count(pi => pi.Item == order.TargetString);
-							var owned = self.Owner.World.ActorsHavingTrait<Buildable>().Count(a => a.Info.Name == order.TargetString && a.Owner == self.Owner);
-							fromLimit = Math.Min(fromLimit, bi.BuildLimit - (inQueue + owned));
-						}
-
-						if (fromLimit <= 0)
-							return;
-					}
+					var fromLimit = RemainingProductionSlots(unit);
+					if (fromLimit <= 0)
+						return;
 
 					var cost = GetProductionCost(unit);
 					var time = GetBuildTime(unit, bi);

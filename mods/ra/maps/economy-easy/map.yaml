@@ -1,0 +1,121 @@
+MapFormat: 12
+
+RequiresMod: ra
+
+Title: Economy Easy
+
+Author: OpenRA
+
+Tileset: TEMPERAT
+
+MapSize: 26,26
+
+Bounds: 1,1,24,24
+
+Visibility: 0
+
+Categories: Conquest
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: allies
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 5,8
+		Enemies: Multi1
+	PlayerReference@Multi1:
+		Name: Multi1
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 20,5
+		Enemies: Multi0
+
+Actors:
+	Harvester: harv
+		Owner: Multi0
+		Location: 9,13
+		Facing: 768
+	Refinery: proc
+		Owner: Multi0
+		Location: 5,10
+		FreeActor: False
+	PowerPlant: powr
+		Owner: Multi0
+		Location: 5,6
+	ConstructionYard: fact
+		Owner: Multi0
+		Location: 2,5
+	Objective: powr
+		Owner: Multi1
+		Location: 20,5
+		Health: 10
+	Barracks: barr
+		Owner: Multi1
+		Location: 22,5
+	Defender: e1
+		Owner: Multi1
+		Location: 18,6
+		Facing: 256
+
+Rules:
+	World:
+		LuaScript:
+			Scripts: economy.lua
+		-MapStartingLocations:
+		-SpawnStartingUnits:
+		CrateSpawner:
+			CheckboxEnabled: False
+			CheckboxLocked: True
+			CheckboxVisible: False
+		MapOptions:
+			ShortGameCheckboxEnabled: False
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False
+		TimeLimitManager:
+			TimeLimitDefault: 0
+			TimeLimitLocked: True
+			TimeLimitDropdownVisible: False
+	Player:
+		MissionObjectives:
+			EndScriptedMatchAtFrameEnd: True
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			FogCheckboxVisible: False
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+			ExploredMapCheckboxVisible: False
+		PlayerResources:
+			DefaultCash: 0
+			DefaultCashDropdownLocked: True
+			DefaultCashDropdownVisible: False
+		ClassicProductionQueue@Building:
+			PayUpFront: True
+		ClassicProductionQueue@Infantry:
+			PayUpFront: True
+		PolicyBot@external:
+			Type: external
+			Name: bot-duel-external
+			EnableEconomy: True
+		-BuildingRepairBotModule:
+		-UnitBuilderBotModule@normal:
+		UnitBuilderBotModule@easy-outpost:
+			RequiresCondition: enable-normal-ai
+			UnitQueues: Infantry
+			ProductionMinCashRequirement: 100
+			UnitsToBuild:
+				e1: 1
+	HARV:
+		Harvester:
+			SearchOnCreation: False
+
+FluentMessages: map.ftl

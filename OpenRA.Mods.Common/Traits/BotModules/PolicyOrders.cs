@@ -17,13 +17,13 @@ namespace OpenRA.Mods.Common.Traits
 {
 	static class PolicyOrders
 	{
-		public static RejectedPolicyOrder[] Apply(IBot bot, Dictionary<uint, Actor> observedActors, DuelPolicyOrder[] orders)
+		public static RejectedPolicyOrder[] Apply(IBot bot, Dictionary<uint, Actor> observedActors, DuelPolicyOrder[] orders, PolicyEconomy economy)
 		{
 			var rejected = new List<RejectedPolicyOrder>();
 			var commanded = new HashSet<uint>();
 			for (var i = 0; i < orders.Length; i++)
 			{
-				var reason = Validate(bot.Player, observedActors, orders[i], out var order);
+				var reason = Validate(bot.Player, observedActors, orders[i], economy, out var order);
 				if (reason == null && !commanded.Add(orders[i].Actor.Value))
 					reason = "duplicate-actor";
 
@@ -36,9 +36,12 @@ namespace OpenRA.Mods.Common.Traits
 			return rejected.ToArray();
 		}
 
-		static string Validate(Player player, Dictionary<uint, Actor> observedActors, DuelPolicyOrder request, out Order order)
+		static string Validate(Player player, Dictionary<uint, Actor> observedActors, DuelPolicyOrder request, PolicyEconomy economy, out Order order)
 		{
 			order = null;
+			if (economy != null && request?.Action is "produce" or "place")
+				return economy.OrderProduction(request, out order);
+
 			if (request?.Actor is not uint actorId || !observedActors.TryGetValue(actorId, out var actor) ||
 				actor.Owner != player || !actor.IsInWorld || actor.IsDead)
 				return "invalid-actor";
@@ -69,6 +72,9 @@ namespace OpenRA.Mods.Common.Traits
 
 					order = new Order("Move", actor, Target.FromCell(world, destination), false);
 					return null;
+
+				case "harvest" when economy != null:
+					return economy.Harvest(actor, request, out order);
 
 				case "attack":
 					if (request.Target is not uint targetId || !observedActors.TryGetValue(targetId, out var enemy) ||

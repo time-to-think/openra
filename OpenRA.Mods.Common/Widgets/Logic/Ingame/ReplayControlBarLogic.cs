@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using OpenRA.Graphics;
 using OpenRA.Network;
 using OpenRA.Widgets;
 
@@ -29,8 +30,48 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		};
 
 		[ObjectCreator.UseCtor]
-		public ReplayControlBarLogic(Widget widget, World world, OrderManager orderManager)
+		public ReplayControlBarLogic(Widget widget, World world, OrderManager orderManager, WorldRenderer worldRenderer)
 		{
+			if (Game.HasScriptedSpectatorControls(world))
+			{
+				widget.Visible = true;
+				var background = widget.Parent.GetOrNull("OBSERVER_CONTROL_BG");
+				if (background != null)
+					background.Bounds.Height += widget.Bounds.Height;
+
+				widget.Get("BUTTON_PAUSE").Visible = false;
+				widget.Get("BUTTON_PLAY").Visible = false;
+				var maximum = widget.Get<ButtonWidget>("BUTTON_MAXIMUM");
+				var twenty = maximum.Clone();
+				twenty.Id = "SPECTATOR_SPEED_20";
+				widget.AddChild(twenty);
+				var forty = maximum.Clone();
+				forty.Id = "SPECTATOR_SPEED_40";
+				widget.AddChild(forty);
+				(ButtonWidget Button, int Speed)[] controls =
+				[
+					(widget.Get<ButtonWidget>("BUTTON_SLOW"), 1),
+					(widget.Get<ButtonWidget>("BUTTON_REGULAR"), 2),
+					(widget.Get<ButtonWidget>("BUTTON_FAST"), 4),
+					(maximum, 8), (twenty, 20), (forty, 40)
+				];
+
+				var left = widget.Get("BUTTON_PLAY").Bounds.X;
+				var span = maximum.Bounds.X + maximum.Bounds.Width - left;
+				for (var i = 0; i < controls.Length; i++)
+				{
+					var (button, multiplier) = controls[i];
+					button.Bounds.X = left + i * (span + 3) / controls.Length;
+					button.Bounds.Width = left + (i + 1) * (span + 3) / controls.Length - button.Bounds.X - 3;
+					BindSpectatorSpeed(button, world, multiplier);
+				}
+
+				var sidebar = widget.Parent.GetOrNull("SIDEBAR_BACKGROUND_TOP");
+				var rightInset = sidebar == null ? 0 : Game.Renderer.Resolution.Width - sidebar.RenderBounds.Left;
+				worldRenderer.Viewport.FrameMap(rightInset, sidebar == null ? 0 : 110);
+				return;
+			}
+
 			if (world.IsReplay)
 			{
 				var container = widget.Get("REPLAY_PLAYER");
@@ -97,6 +138,15 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 						world.ReplayTimestep = (int)Math.Ceiling(originalTimestep * multipliers[speed]);
 				};
 			}
+		}
+
+		static void BindSpectatorSpeed(ButtonWidget button, World world, int speed)
+		{
+			var label = FormattableString.Invariant($"{speed}×");
+			button.GetText = () => label;
+			button.GetTooltipText = () => label;
+			button.IsHighlighted = () => Game.GetScriptedSpectatorSpeed(world) == speed;
+			button.OnClick = () => Game.SetScriptedSpectatorSpeed(world, speed);
 		}
 	}
 }

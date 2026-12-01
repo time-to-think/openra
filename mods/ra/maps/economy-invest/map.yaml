@@ -1,0 +1,139 @@
+MapFormat: 12
+
+RequiresMod: ra
+
+Title: Economy Invest
+
+Author: OpenRA
+
+Tileset: TEMPERAT
+
+MapSize: 26,26
+
+Bounds: 1,1,24,24
+
+Visibility: 0
+
+Categories: Conquest
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: allies
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 5,8
+		Enemies: Multi1
+	PlayerReference@Multi1:
+		Name: Multi1
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 20,5
+		Enemies: Multi0
+
+Actors:
+	Harvester: harv
+		Owner: Multi0
+		Location: 9,13
+		Facing: 768
+	Refinery: proc
+		Owner: Multi0
+		Location: 5,10
+		FreeActor: False
+	PowerPlant: powr
+		Owner: Multi0
+		Location: 5,6
+	PlayerBarracks: barr
+		Owner: Multi0
+		Location: 9,8
+	Factory: weap
+		Owner: Multi0
+		Location: 2,5
+	EnemyPower: powr
+		Owner: Multi1
+		Location: 23,2
+		Health: 60
+	EnemyRefinery: proc
+		Owner: Multi1
+		Location: 21,9
+		Health: 25
+		FreeActor: False
+	EnemyHarvester: harv
+		Owner: Multi1
+		Location: 21,15
+	EnemyBarracks: barr
+		Owner: Multi1
+		Location: 20,5
+		Health: 25
+
+Rules:
+	World:
+		LuaScript:
+			Scripts: economy.lua
+		-MapStartingLocations:
+		-SpawnStartingUnits:
+		CrateSpawner:
+			CheckboxEnabled: False
+			CheckboxLocked: True
+			CheckboxVisible: False
+		MapOptions:
+			ShortGameCheckboxEnabled: True
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False
+		TimeLimitManager:
+			TimeLimitDefault: 0
+			TimeLimitLocked: True
+			TimeLimitDropdownVisible: False
+	Player:
+		MissionObjectives:
+			EndScriptedMatchAtFrameEnd: True
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			FogCheckboxVisible: False
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+			ExploredMapCheckboxVisible: False
+		PlayerResources:
+			DefaultCash: 0
+			DefaultCashDropdownLocked: True
+			DefaultCashDropdownVisible: False
+		ClassicProductionQueue@Building:
+			PayUpFront: True
+		ClassicProductionQueue@Infantry:
+			PayUpFront: True
+		ClassicProductionQueue@Vehicle:
+			PayUpFront: True
+		PolicyBot@external:
+			Type: external
+			Name: bot-duel-external
+			EnableEconomy: True
+		-BuildingRepairBotModule:
+		-SquadManagerBotModule@normal:
+		-UnitBuilderBotModule@normal:
+		UnitBuilderBotModule@outpost:
+			RequiresCondition: enable-normal-ai
+			UnitQueues: Infantry
+			ProductionMinCashRequirement: 100
+			UnitsToBuild:
+				e1: 1
+	E1:
+		Buildable:
+			BuildDuration: 48
+			BuildDurationModifier: 100
+	HARV:
+		Valued:
+			Cost: 500
+		Buildable:
+			BuildDuration: 125
+			BuildDurationModifier: 100
+
+FluentMessages: map.ftl

@@ -214,6 +214,10 @@ namespace OpenRA.Network
 				if (World.IsReplay && !IsOutOfSync && NetFrameNumber < ((ReplayConnection)Connection).TickCount)
 					return World.ReplayTimestep;
 
+				var spectatorSpeed = Game.GetScriptedSpectatorSpeed(World);
+				if (spectatorSpeed != 1)
+					return Math.Max(World.Timestep / spectatorSpeed, 1);
+
 				if (tickScale != 1f)
 					return Math.Max((int)(tickScale * World.Timestep), 1);
 

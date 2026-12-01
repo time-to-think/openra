@@ -105,6 +105,20 @@ namespace OpenRA.Graphics
 			Zoom = (zoom * (float)Math.Exp(dz)).Clamp(unlockMinZoom ? unlockedMinZoom : MinZoom, MaxZoom);
 		}
 
+		public void FrameMap(int rightInset, int bottomInset)
+		{
+			var usableWidth = Math.Max(1, Game.Renderer.Resolution.Width - rightInset);
+			var usableHeight = Math.Max(1, Game.Renderer.Resolution.Height - bottomInset);
+			var fit = graphicSettings.UIScale * Math.Min(
+				(float)usableWidth / (mapBounds.Width + 2 * tileSize.Width),
+				(float)usableHeight / (mapBounds.Height + 2 * tileSize.Height));
+			Zoom = fit.Clamp(unlockMinZoom ? unlockedMinZoom : MinZoom, MaxZoom);
+
+			var mapCenter = new Vector2(mapBounds.Left + mapBounds.Width / 2f, mapBounds.Top + mapBounds.Height / 2f);
+			var insetOffset = new Vector2(rightInset, bottomInset) * (graphicSettings.UIScale / (2 * Zoom));
+			CenterLocation = mapBounds.Clamp(mapCenter + insetOffset);
+		}
+
 		public void AdjustZoom(float dz, int2 center)
 		{
 			var oldCenter = worldRenderer.Viewport.ViewToWorldPx(center);

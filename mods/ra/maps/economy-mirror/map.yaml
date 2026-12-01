@@ -1,0 +1,134 @@
+MapFormat: 12
+
+RequiresMod: ra
+
+Title: Economy Mirror
+
+Author: OpenRA
+
+Tileset: TEMPERAT
+
+MapSize: 26,26
+
+Bounds: 1,1,24,24
+
+Visibility: 0
+
+Categories: Conquest
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: allies
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 6,9
+		Enemies: Multi1
+	PlayerReference@Multi1:
+		Name: Multi1
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 19,9
+		Enemies: Multi0
+
+Actors:
+	Multi0Harvester: harv
+		Owner: Multi0
+		Location: 6,13
+		Facing: 512
+	Multi0Refinery: proc
+		Owner: Multi0
+		Location: 5,9
+		FreeActor: False
+	Multi0PowerPlant: powr
+		Owner: Multi0
+		Location: 5,5
+	Multi0Barracks: barr
+		Owner: Multi0
+		Location: 9,8
+	Multi0Factory: weap
+		Owner: Multi0
+		Location: 2,5
+	Multi1Harvester: harv
+		Owner: Multi1
+		Location: 19,13
+		Facing: 512
+	Multi1Refinery: proc
+		Owner: Multi1
+		Location: 18,9
+		FreeActor: False
+	Multi1PowerPlant: powr
+		Owner: Multi1
+		Location: 19,5
+	Multi1Barracks: barr
+		Owner: Multi1
+		Location: 15,8
+	Multi1Factory: weap
+		Owner: Multi1
+		Location: 21,5
+
+Rules:
+	World:
+		-MapStartingLocations:
+		-SpawnStartingUnits:
+		ResourceLayer:
+			RecalculateResourceDensity: False
+		CrateSpawner:
+			CheckboxEnabled: False
+			CheckboxLocked: True
+			CheckboxVisible: False
+		MapOptions:
+			ShortGameCheckboxEnabled: True
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False
+		TimeLimitManager:
+			TimeLimitDefault: 0
+			TimeLimitLocked: True
+			TimeLimitDropdownVisible: False
+	Player:
+		MissionObjectives:
+			EndScriptedMatchAtFrameEnd: True
+		Shroud:
+			FogCheckboxEnabled: False
+			FogCheckboxLocked: True
+			FogCheckboxVisible: False
+			ExploredMapCheckboxEnabled: True
+			ExploredMapCheckboxLocked: True
+			ExploredMapCheckboxVisible: False
+		PlayerResources:
+			SelectableCash: 500
+			DefaultCash: 500
+			DefaultCashDropdownLocked: True
+		ClassicProductionQueue@Building:
+			PayUpFront: True
+		ClassicProductionQueue@Infantry:
+			PayUpFront: True
+		ClassicProductionQueue@Vehicle:
+			PayUpFront: True
+		PolicyBot@external:
+			Type: external
+			Name: bot-duel-external
+			EnableEconomy: True
+	PROC:
+		Building:
+			Footprint: _X_ xxx X=X ===
+	E1:
+		Buildable:
+			BuildDuration: 48
+			BuildDurationModifier: 100
+	HARV:
+		Valued:
+			Cost: 500
+		Buildable:
+			BuildDuration: 125
+			BuildDurationModifier: 100
+
+FluentMessages: map.ftl

@@ -12,6 +12,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -29,6 +30,9 @@ namespace OpenRA.Mods.Common.Traits
 		[Desc("Human-readable name this bot uses.")]
 		public readonly string Name = null;
 
+		[Desc("Expose player economy and enable native harvest, production, and placement orders.")]
+		public readonly bool EnableEconomy = false;
+
 		string IBotInfo.Type => Type;
 		string IBotInfo.Name => Name;
 
@@ -39,6 +43,7 @@ namespace OpenRA.Mods.Common.Traits
 	{
 		readonly PolicyBotInfo info;
 		Player player;
+		PolicyEconomy economy;
 		PolicyConnection connection;
 		RejectedPolicyOrder[] rejectedOrders = [];
 		int interval;
@@ -59,6 +64,9 @@ namespace OpenRA.Mods.Common.Traits
 				return;
 
 			player = p;
+			if (info.EnableEconomy)
+				economy = new PolicyEconomy(p);
+
 			Game.ScriptedMatchEnding += EndEpisode;
 		}
 
@@ -81,9 +89,9 @@ namespace OpenRA.Mods.Common.Traits
 					return;
 
 				var actors = PolicyObservation.FindActors(player);
-				var observation = PolicyObservation.Create(player, connection.Episode, actors, rejectedOrders);
+				var observation = PolicyObservation.Create(player, connection.Episode, actors, rejectedOrders, economy);
 				var orders = connection.Exchange(observation, tick);
-				rejectedOrders = PolicyOrders.Apply(this, actors, orders);
+				rejectedOrders = PolicyOrders.Apply(this, actors, orders, economy);
 			}
 			catch (Exception e) when (IsPolicyError(e))
 			{
@@ -112,23 +120,24 @@ namespace OpenRA.Mods.Common.Traits
 					_ => "draw"
 				};
 
-				connection.End(new
-				{
-					kind = "end",
-					version = DuelPolicyProtocol.Version,
-					slot = Slot,
-					episode = connection.Episode,
-					tick = world.WorldTick,
-					reason,
-					outcome,
-					rejectedOrders
-				});
+				var finalObservation = economy != null && reason != "error"
+					? PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), rejectedOrders, economy)
+					: null;
+
+				connection.End(new EndFrame(
+					"end", DuelPolicyProtocol.Version, Slot, connection.Episode, world.WorldTick,
+					reason, outcome, rejectedOrders, finalObservation));
 			}
 			catch (Exception e) when (IsPolicyError(e))
 			{
 				Fail(e);
 			}
 		}
+
+		sealed record EndFrame(
+			string Kind, int Version, string Slot, int Episode, int Tick, string Reason, string Outcome,
+			RejectedPolicyOrder[] RejectedOrders,
+			[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object FinalObservation);
 
 		static bool IsPolicyError(Exception e) =>
 			e is IOException or InvalidDataException or JsonException or System.Net.Sockets.SocketException or OperationCanceledException;
