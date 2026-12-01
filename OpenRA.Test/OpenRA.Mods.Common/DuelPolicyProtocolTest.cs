@@ -80,6 +80,26 @@ namespace OpenRA.Test
 			Assert.That(orders, Is.EqualTo(new[] { new DuelPolicyOrder(17, "move", 23, 25, null) }));
 		}
 
+		[Test]
+		public void EconomyOrdersDecodeQueueAndItemWithoutCoercingFields()
+		{
+			const string Line = """
+				{"kind":"action","version":1,"episode":3,"tick":2,"orders":[
+					{"actor":17,"action":"harvest","x":11,"y":15},
+					{"actor":2,"action":"produce","queue":"Infantry","item":"e1"},
+					{"actor":2,"action":"place","queue":"Building","item":"barr","x":8,"y":6},
+					{"actor":2,"action":"produce","queue":123,"item":false}]}
+				""";
+			var orders = DuelPolicyProtocol.ParseAction(Encoding.UTF8.GetBytes(Line), 3, 2);
+			Assert.That(orders, Is.EqualTo(new[]
+			{
+				new DuelPolicyOrder(17, "harvest", 11, 15, null),
+				new DuelPolicyOrder(2, "produce", null, null, null, "Infantry", "e1"),
+				new DuelPolicyOrder(2, "place", 8, 6, null, "Building", "barr"),
+				new DuelPolicyOrder(2, "produce", null, null, null)
+			}));
+		}
+
 		[TestCase("end", 1, 3, 2)]
 		[TestCase("action", 0, 3, 2)]
 		[TestCase("action", 1, 2, 2)]

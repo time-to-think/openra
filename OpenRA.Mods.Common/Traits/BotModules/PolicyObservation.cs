@@ -11,6 +11,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using OpenRA.Mods.Common.Projectiles;
 using OpenRA.Mods.Common.Warheads;
 using OpenRA.Traits;
@@ -30,28 +31,25 @@ namespace OpenRA.Mods.Common.Traits
 			player.RelationshipWith(actor.Owner) == PlayerRelationship.Enemy &&
 			player.Shroud.IsVisible(actor.CenterPosition) && actor.CanBeViewedByPlayer(player);
 
-		public static object Create(Player player, int episode, Dictionary<uint, Actor> actors, RejectedPolicyOrder[] rejectedOrders)
+		public static object Create(Player player, int episode, Dictionary<uint, Actor> actors, RejectedPolicyOrder[] rejectedOrders, PolicyEconomy economy)
 		{
 			var world = player.World;
 			var bounds = world.Map.Bounds;
-			return new
-			{
-				kind = "observation",
-				version = DuelPolicyProtocol.Version,
-				slot = player.PlayerReference.Name,
-				episode,
-				tick = world.WorldTick,
-				map = new { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom },
-				actors = actors.Values.Select(a => ActorView(player, a)).ToArray(),
-				projectiles = world.Effects.OfType<Bullet>()
-					.Where(b => player.Shroud.IsVisible(b.Position))
-					.Select(b => ProjectileView(player, b))
-					.ToArray(),
-				rejectedOrders
-			};
+			return new Observation(
+				"observation", DuelPolicyProtocol.Version, player.PlayerReference.Name, episode, world.WorldTick,
+				new { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom },
+				actors.Values.Select(a => ActorView(player, a, economy)).ToArray(),
+				world.Effects.OfType<Bullet>().Where(b => player.Shroud.IsVisible(b.Position)).Select(b => ProjectileView(player, b)).ToArray(),
+				rejectedOrders,
+				economy?.CreateView(actors.Values));
 		}
 
-		static object ActorView(Player player, Actor actor)
+		sealed record Observation(
+			string Kind, int Version, string Slot, int Episode, int Tick, object Map, object[] Actors,
+			object[] Projectiles, RejectedPolicyOrder[] RejectedOrders,
+			[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object Economy);
+
+		static object ActorView(Player player, Actor actor, PolicyEconomy economy)
 		{
 			var health = actor.Trait<Health>();
 			var own = actor.Owner == player;
@@ -73,7 +71,7 @@ namespace OpenRA.Mods.Common.Traits
 				facing = actor.TraitOrDefault<IFacing>()?.Facing.Angle,
 				idle = own ? actor.IsIdle : (bool?)null,
 				speed = own ? mobile?.MovementSpeedForCell(cell) : null,
-				legalActions = own ? LegalActions(actor, mobile) : null,
+				legalActions = own ? LegalActions(actor, mobile, economy) : null,
 				terrain = own && mobile != null ? TerrainView(player, mobile, cell) : null,
 				weapons = actor.TraitsImplementing<Armament>().Select(a => WeaponView(a, own)).ToArray()
 			};
@@ -86,7 +84,7 @@ namespace OpenRA.Mods.Common.Traits
 				cell => shroud.IsExplored(cell) && shroud.IsVisible(cell), mobile.CanExistInCell);
 		}
 
-		static List<string> LegalActions(Actor actor, Mobile mobile)
+		static List<string> LegalActions(Actor actor, Mobile mobile, PolicyEconomy economy)
 		{
 			var actions = new List<string>(4) { "noop", "stop" };
 			if (mobile != null && !mobile.IsTraitDisabled && !mobile.IsTraitPaused)
@@ -94,6 +92,9 @@ namespace OpenRA.Mods.Common.Traits
 
 			if (actor.TraitsImplementing<AttackBase>().Any(a => !a.IsTraitDisabled && !a.IsTraitPaused))
 				actions.Add("attack");
+
+			if (economy?.CanHarvest(actor) == true)
+				actions.Add("harvest");
 
 			return actions;
 		}

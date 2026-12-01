@@ -52,10 +52,17 @@ namespace OpenRA.Mods.Common.Traits
 
 			return new DuelPolicyOrder(
 				ReadUnsigned(entry, "actor"),
-				entry.TryGetProperty("action", out var action) && action.ValueKind == JsonValueKind.String ? action.GetString() : null,
+				ReadString(entry, "action"),
 				ReadInt(entry, "x"),
 				ReadInt(entry, "y"),
-				ReadUnsigned(entry, "target"));
+				ReadUnsigned(entry, "target"),
+				ReadString(entry, "queue"),
+				ReadString(entry, "item"));
+		}
+
+		static string ReadString(JsonElement entry, string property)
+		{
+			return entry.TryGetProperty(property, out var field) && field.ValueKind == JsonValueKind.String ? field.GetString() : null;
 		}
 
 		static uint? ReadUnsigned(JsonElement entry, string property)
@@ -78,7 +85,7 @@ namespace OpenRA.Mods.Common.Traits
 		[property: JsonRequired] int Tick,
 		[property: JsonRequired] JsonElement[] Orders);
 
-	public sealed record DuelPolicyOrder(uint? Actor, string Action, int? X, int? Y, uint? Target)
+	public sealed record DuelPolicyOrder(uint? Actor, string Action, int? X, int? Y, uint? Target, string Queue = null, string Item = null)
 	{
 		public bool TryGetMoveCell(out CPos cell)
 		{

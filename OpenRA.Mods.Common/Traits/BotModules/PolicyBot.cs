@@ -29,6 +29,9 @@ namespace OpenRA.Mods.Common.Traits
 		[Desc("Human-readable name this bot uses.")]
 		public readonly string Name = null;
 
+		[Desc("Expose player economy and enable native harvest, production, and placement orders.")]
+		public readonly bool EnableEconomy = false;
+
 		string IBotInfo.Type => Type;
 		string IBotInfo.Name => Name;
 
@@ -39,6 +42,7 @@ namespace OpenRA.Mods.Common.Traits
 	{
 		readonly PolicyBotInfo info;
 		Player player;
+		PolicyEconomy economy;
 		PolicyConnection connection;
 		RejectedPolicyOrder[] rejectedOrders = [];
 		int interval;
@@ -59,6 +63,9 @@ namespace OpenRA.Mods.Common.Traits
 				return;
 
 			player = p;
+			if (info.EnableEconomy)
+				economy = new PolicyEconomy(p);
+
 			Game.ScriptedMatchEnding += EndEpisode;
 		}
 
@@ -81,9 +88,9 @@ namespace OpenRA.Mods.Common.Traits
 					return;
 
 				var actors = PolicyObservation.FindActors(player);
-				var observation = PolicyObservation.Create(player, connection.Episode, actors, rejectedOrders);
+				var observation = PolicyObservation.Create(player, connection.Episode, actors, rejectedOrders, economy);
 				var orders = connection.Exchange(observation, tick);
-				rejectedOrders = PolicyOrders.Apply(this, actors, orders);
+				rejectedOrders = PolicyOrders.Apply(this, actors, orders, economy);
 			}
 			catch (Exception e) when (IsPolicyError(e))
 			{

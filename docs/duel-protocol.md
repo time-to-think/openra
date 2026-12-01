@@ -107,6 +107,22 @@ The action header echoes the observation version, episode and tick. Send an empt
 
 Orders are processed in array order. The first valid order for an owned live actor is accepted. A subsequent valid order for that actor in the same action is rejected as `duplicate-actor`. The engine reports other rejected commands as `invalid-actor`, `invalid-action`, `invalid-cell`, `cannot-move`, `invalid-target` or `cannot-attack`. An absent, incorrectly typed, or out-of-range order field is handled as a rejected order when that field is required by its action. Rejected commands leave the actor's orders untouched. Malformed JSON, an invalid message envelope, an oversized reply, disconnect, or timeout ends the scripted run with an error result.
 
+## Economy extension
+
+A map can enable the v1 economy extension with `EnableEconomy: true` on the external `PolicyBot` trait. An enabled observation adds the top-level `economy` object. The object is absent on maps that leave the option off.
+
+- `cash` and `resources` report the current balance split between cash and stored resources. `earned` and `spent` are cumulative player economy counters over the episode.
+- `resourceCells` lists currently visible `{ "x": 11, "y": 15 }` cells containing a resource that an owned active harvester can collect. An owned active harvester adds `harvest` to its `legalActions`.
+- `queues` lists owned active production queues. Each queue has `actor` (the queue holder's actor ID), `type` (ruleset queue name), `buildable` (affordable actor type names that the queue can produce with current prerequisites), `current` (the current item name, or null), `ready` (the current item's completion flag), and `placementCells` (legal `{ "x": 8, "y": 6 }` top-left cells for a completed building). Classic queues use the player actor as `actor`. That ID is available in this list and does not require an entry in `actors`.
+
+| Action | Fields besides `actor` | Effect |
+| --- | --- | --- |
+| `harvest` | `x`, `y` | Orders an owned harvester to start collecting at a visible, compatible resource cell. Normal harvesting, transport, and deposit run as engine activities. |
+| `produce` | `queue`, `item` | Queues one actor type on the named owned active queue. The bridge requires current prerequisites and the full production cost in the balance. The queue enforces its regular limits, payments, build time, and exit rules. |
+| `place` | `queue`, `item`, `x`, `y` | Orders placement of the named completed building at its visible top-left cell. Its entire footprint must be visible and current placement rules must allow it. The engine rechecks placement when processing the order. |
+
+The same one-order-per-actor rule applies to economy commands, including when multiple classic queues share their holder. Invalid queue selectors and unknown item names report `invalid-queue` and `invalid-item`. Unsupported harvesters or resource types, unavailable production orders, and buildings that are unavailable for placement report `cannot-harvest`, `cannot-produce`, or `cannot-place`. Invalid or invisible target cells report `invalid-cell`.
+
 ## Episode end
 
 ```json
