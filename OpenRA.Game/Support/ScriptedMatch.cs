@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using OpenRA.Server;
 
 namespace OpenRA
 {
@@ -27,6 +28,9 @@ namespace OpenRA
 		public bool LobbyTimedOut => Game.RunTime >= lobbyDeadline;
 		public bool RecordsResult => Launch.Episodes != null || Launch.ResultFile != null || Launch.MaxTicks != null;
 		public int? Seed => Launch.Seed + episode;
+
+		// Each episode joins the previous server thread before reusing its map validation results.
+		public readonly MapStatusCache MapStatusCache = launch.Episodes != null ? new MapStatusCache(Game.ModData, null, false) : null;
 		public readonly Stopwatch MatchTimer = new();
 		public readonly Stopwatch ServerWait = new();
 		public string Error;

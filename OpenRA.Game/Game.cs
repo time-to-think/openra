@@ -302,7 +302,7 @@ namespace OpenRA
 			StartLocalLobby(mapUID, setupOrders, seed);
 		}
 
-		static Action StartLocalLobby(string mapUID, IEnumerable<Order> setupOrders, int? seed, bool recordReplay = true)
+		static Action StartLocalLobby(string mapUID, IEnumerable<Order> setupOrders, int? seed, bool recordReplay = true, MapStatusCache mapStatusCache = null)
 		{
 			OrderManager om = null;
 
@@ -313,7 +313,7 @@ namespace OpenRA
 					om.IssueOrder(o);
 			}
 
-			om = JoinServer(CreateLocalServer(mapUID, seed: seed), "", recordReplay);
+			om = JoinServer(CreateLocalServer(mapUID, false, seed, mapStatusCache), "", recordReplay);
 			LobbyInfoChanged += LobbyReady;
 			return () => LobbyInfoChanged -= LobbyReady;
 		}
@@ -1012,7 +1012,10 @@ namespace OpenRA
 			return server.GetEndpointForLocalConnection();
 		}
 
-		public static ConnectionTarget CreateLocalServer(string map, bool isSkirmish = false, int? seed = null)
+		public static ConnectionTarget CreateLocalServer(string map, bool isSkirmish = false, int? seed = null) =>
+			CreateLocalServer(map, isSkirmish, seed, null);
+
+		static ConnectionTarget CreateLocalServer(string map, bool isSkirmish, int? seed, MapStatusCache mapStatusCache)
 		{
 			var settings = new ServerSettings()
 			{
@@ -1029,7 +1032,7 @@ namespace OpenRA
 			{
 				new(IPAddress.Loopback, 0)
 			};
-			server = new Server.Server(endpoints, settings, ModData, isSkirmish ? ServerType.Skirmish : ServerType.Local, seed);
+			server = new Server.Server(endpoints, settings, ModData, isSkirmish ? ServerType.Skirmish : ServerType.Local, seed, mapStatusCache);
 
 			return server.GetEndpointForLocalConnection();
 		}

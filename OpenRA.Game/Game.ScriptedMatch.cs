@@ -55,7 +55,8 @@ namespace OpenRA
 		{
 			var match = scriptedMatch;
 			match.Begin();
-			match.CancelLobbySetup = StartLocalLobby(match.Map, match.Orders, match.Seed, match.Launch.Episodes == null);
+			match.CancelLobbySetup = StartLocalLobby(match.Map, match.Orders, match.Seed,
+				recordReplay: match.Launch.Episodes == null, mapStatusCache: match.MapStatusCache);
 		}
 
 		static void CheckScriptedMatch()

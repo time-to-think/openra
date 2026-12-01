@@ -254,6 +254,9 @@ namespace OpenRA.Server
 		}
 
 		public Server(List<IPEndPoint> endpoints, ServerSettings settings, ModData modData, ServerType type, int? seed = null)
+			: this(endpoints, settings, modData, type, seed, null) { }
+
+		internal Server(List<IPEndPoint> endpoints, ServerSettings settings, ModData modData, ServerType type, int? seed, MapStatusCache mapStatusCache)
 		{
 			Log.AddChannel("server", "server.log", true);
 
@@ -336,7 +339,7 @@ namespace OpenRA.Server
 
 			serverTraits.TrimExcess();
 
-			MapStatusCache = new MapStatusCache(modData, MapStatusChanged, type == ServerType.Dedicated && settings.EnableLintChecks);
+			MapStatusCache = mapStatusCache ?? new MapStatusCache(modData, MapStatusChanged, type == ServerType.Dedicated && settings.EnableLintChecks);
 
 			playerMessageTracker = new PlayerMessageTracker(this, DispatchOrdersToClient, SendFluentMessageTo);
 			VoteKickTracker = new VoteKickTracker(this);
