@@ -41,10 +41,30 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 
 				widget.Get("BUTTON_PAUSE").Visible = false;
 				widget.Get("BUTTON_PLAY").Visible = false;
-				BindSpectatorSpeed(widget.Get<ButtonWidget>("BUTTON_SLOW"), world, 1);
-				BindSpectatorSpeed(widget.Get<ButtonWidget>("BUTTON_REGULAR"), world, 2);
-				BindSpectatorSpeed(widget.Get<ButtonWidget>("BUTTON_FAST"), world, 4);
-				BindSpectatorSpeed(widget.Get<ButtonWidget>("BUTTON_MAXIMUM"), world, 8);
+				var maximum = widget.Get<ButtonWidget>("BUTTON_MAXIMUM");
+				var twenty = maximum.Clone();
+				twenty.Id = "SPECTATOR_SPEED_20";
+				widget.AddChild(twenty);
+				var forty = maximum.Clone();
+				forty.Id = "SPECTATOR_SPEED_40";
+				widget.AddChild(forty);
+				(ButtonWidget Button, int Speed)[] controls =
+				[
+					(widget.Get<ButtonWidget>("BUTTON_SLOW"), 1),
+					(widget.Get<ButtonWidget>("BUTTON_REGULAR"), 2),
+					(widget.Get<ButtonWidget>("BUTTON_FAST"), 4),
+					(maximum, 8), (twenty, 20), (forty, 40)
+				];
+
+				var left = widget.Get("BUTTON_PLAY").Bounds.X;
+				var span = maximum.Bounds.X + maximum.Bounds.Width - left;
+				for (var i = 0; i < controls.Length; i++)
+				{
+					var (button, multiplier) = controls[i];
+					button.Bounds.X = left + i * (span + 3) / controls.Length;
+					button.Bounds.Width = left + (i + 1) * (span + 3) / controls.Length - button.Bounds.X - 3;
+					BindSpectatorSpeed(button, world, multiplier);
+				}
 
 				var sidebar = widget.Parent.GetOrNull("SIDEBAR_BACKGROUND_TOP");
 				var rightInset = sidebar == null ? 0 : Game.Renderer.Resolution.Width - sidebar.RenderBounds.Left;
