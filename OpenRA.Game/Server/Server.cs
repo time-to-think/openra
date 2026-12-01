@@ -138,6 +138,7 @@ namespace OpenRA.Server
 
 		readonly int randomSeed;
 		readonly List<TcpListener> listeners = [];
+		readonly List<Thread> listenerThreads = [];
 		readonly TypeDictionary serverTraits = [];
 		readonly PlayerDatabase playerDatabase;
 
@@ -146,6 +147,7 @@ namespace OpenRA.Server
 		volatile ServerState internalState = ServerState.WaitingPlayers;
 
 		readonly BlockingCollection<IServerEvent> events = [];
+		readonly Thread serverThread;
 
 		ReplayRecorder recorder;
 		GameInformation gameInfo;
@@ -181,6 +183,21 @@ namespace OpenRA.Server
 		public void Shutdown()
 		{
 			State = ServerState.ShuttingDown;
+		}
+
+		internal void ShutdownAndWait()
+		{
+			lock (LobbyInfoLock)
+				Shutdown();
+
+			events.Add(new CallbackEvent(() => { }));
+			serverThread.Join();
+			foreach (var thread in listenerThreads)
+				thread.Join();
+
+			while (events.TryTake(out var e))
+				if (e is ConnectionConnectEvent connect)
+					connect.Cancel();
 		}
 
 		public void EndGame()
@@ -237,6 +254,9 @@ namespace OpenRA.Server
 		}
 
 		public Server(List<IPEndPoint> endpoints, ServerSettings settings, ModData modData, ServerType type, int? seed = null)
+			: this(endpoints, settings, modData, type, seed, null) { }
+
+		internal Server(List<IPEndPoint> endpoints, ServerSettings settings, ModData modData, ServerType type, int? seed, MapStatusCache mapStatusCache)
 		{
 			Log.AddChannel("server", "server.log", true);
 
@@ -258,7 +278,8 @@ namespace OpenRA.Server
 					listener.Start();
 					listeners.Add(listener);
 
-					new Thread(() =>
+					var pollMicroseconds = type == ServerType.Local ? 50000 : 1000000;
+					var listenerThread = new Thread(() =>
 					{
 						while (true)
 						{
@@ -268,8 +289,7 @@ namespace OpenRA.Server
 								return;
 							}
 
-							// Use a 1s timeout so we can stop listening once the game starts
-							if (listener.Server.Poll(1000000, SelectMode.SelectRead))
+							if (listener.Server.Poll(pollMicroseconds, SelectMode.SelectRead))
 							{
 								try
 								{
@@ -283,7 +303,9 @@ namespace OpenRA.Server
 							}
 						}
 					})
-					{ Name = $"Connection listener ({listener.LocalEndpoint})", IsBackground = true }.Start();
+					{ Name = $"Connection listener ({listener.LocalEndpoint})", IsBackground = true };
+					listenerThreads.Add(listenerThread);
+					listenerThread.Start();
 				}
 				catch (SocketException ex)
 				{
@@ -317,7 +339,7 @@ namespace OpenRA.Server
 
 			serverTraits.TrimExcess();
 
-			MapStatusCache = new MapStatusCache(modData, MapStatusChanged, type == ServerType.Dedicated && settings.EnableLintChecks);
+			MapStatusCache = mapStatusCache ?? new MapStatusCache(modData, MapStatusChanged, type == ServerType.Dedicated && settings.EnableLintChecks);
 
 			playerMessageTracker = new PlayerMessageTracker(this, DispatchOrdersToClient, SendFluentMessageTo);
 			VoteKickTracker = new VoteKickTracker(this);
@@ -345,7 +367,7 @@ namespace OpenRA.Server
 				RecordFakeHandshake();
 			}
 
-			new Thread(_ =>
+			serverThread = new Thread(_ =>
 			{
 				// Note: at least one of these is required to set the initial LobbyInfo.Map and MapStatus
 				foreach (var t in serverTraits.WithInterface<INotifyServerStart>())
@@ -399,7 +421,8 @@ namespace OpenRA.Server
 
 				Conns.Clear();
 			})
-			{ IsBackground = true, Name = "ServerThread" }.Start();
+			{ IsBackground = true, Name = "ServerThread" };
+			serverThread.Start();
 		}
 
 		int nextPlayerIndex;
@@ -1356,6 +1379,9 @@ namespace OpenRA.Server
 		{
 			lock (LobbyInfoLock)
 			{
+				if (State == ServerState.ShuttingDown)
+					return;
+
 				WriteLineWithTimeStamp(FluentProvider.GetMessage(GameStarted));
 
 				// Drop any players who are not ready
@@ -1527,6 +1553,8 @@ namespace OpenRA.Server
 			{
 				this.socket = socket;
 			}
+
+			public void Cancel() => socket.Dispose();
 
 			void IServerEvent.Invoke(Server server)
 			{

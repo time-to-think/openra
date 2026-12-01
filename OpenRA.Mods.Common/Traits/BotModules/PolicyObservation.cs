@@ -1,0 +1,153 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System.Collections.Generic;
+using System.Linq;
+using OpenRA.Mods.Common.Projectiles;
+using OpenRA.Mods.Common.Warheads;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.Common.Traits
+{
+	static class PolicyObservation
+	{
+		public static Dictionary<uint, Actor> FindActors(Player player) => player.World.Actors
+			.Where(a => a.IsInWorld && !a.IsDead && a.OccupiesSpace != null && a.TraitOrDefault<Health>() != null &&
+				(a.Owner == player || IsVisibleEnemy(player, a)))
+			.OrderBy(a => a.ActorID)
+			.ToDictionary(a => a.ActorID);
+
+		public static bool IsVisibleEnemy(Player player, Actor actor) =>
+			actor.Owner != null && !actor.Owner.NonCombatant &&
+			player.RelationshipWith(actor.Owner) == PlayerRelationship.Enemy &&
+			player.Shroud.IsVisible(actor.CenterPosition) && actor.CanBeViewedByPlayer(player);
+
+		public static object Create(Player player, int episode, Dictionary<uint, Actor> actors, RejectedPolicyOrder[] rejectedOrders)
+		{
+			var world = player.World;
+			var bounds = world.Map.Bounds;
+			return new
+			{
+				kind = "observation",
+				version = DuelPolicyProtocol.Version,
+				slot = player.PlayerReference.Name,
+				episode,
+				tick = world.WorldTick,
+				map = new { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom },
+				actors = actors.Values.Select(a => ActorView(player, a)).ToArray(),
+				projectiles = world.Effects.OfType<Bullet>()
+					.Where(b => player.Shroud.IsVisible(b.Position))
+					.Select(b => ProjectileView(player, b))
+					.ToArray(),
+				rejectedOrders
+			};
+		}
+
+		static object ActorView(Player player, Actor actor)
+		{
+			var health = actor.Trait<Health>();
+			var own = actor.Owner == player;
+			var mobile = actor.TraitOrDefault<Mobile>();
+			var position = actor.CenterPosition;
+			var cell = actor.Location;
+			return new
+			{
+				id = actor.ActorID,
+				type = actor.Info.Name,
+				own,
+				position.X,
+				position.Y,
+				position.Z,
+				cellX = cell.X,
+				cellY = cell.Y,
+				hp = health.HP,
+				maxHp = health.MaxHP,
+				facing = actor.TraitOrDefault<IFacing>()?.Facing.Angle,
+				idle = own ? actor.IsIdle : (bool?)null,
+				speed = own ? mobile?.MovementSpeedForCell(cell) : null,
+				legalActions = own ? LegalActions(actor, mobile) : null,
+				terrain = own && mobile != null ? TerrainView(player, mobile, cell) : null,
+				weapons = actor.TraitsImplementing<Armament>().Select(a => WeaponView(a, own)).ToArray()
+			};
+		}
+
+		static int[] TerrainView(Player player, Mobile mobile, CPos center)
+		{
+			var shroud = player.Shroud;
+			return PolicyTerrain.CreateView(center, player.World.Map.Contains,
+				cell => shroud.IsExplored(cell) && shroud.IsVisible(cell), mobile.CanExistInCell);
+		}
+
+		static List<string> LegalActions(Actor actor, Mobile mobile)
+		{
+			var actions = new List<string>(4) { "noop", "stop" };
+			if (mobile != null && !mobile.IsTraitDisabled && !mobile.IsTraitPaused)
+				actions.Add("move");
+
+			if (actor.TraitsImplementing<AttackBase>().Any(a => !a.IsTraitDisabled && !a.IsTraitPaused))
+				actions.Add("attack");
+
+			return actions;
+		}
+
+		static object WeaponView(Armament armament, bool own)
+		{
+			var weapon = armament.Weapon;
+			return new
+			{
+				name = armament.Info.Weapon,
+				range = own ? armament.MaxRange().Length : armament.Info.ModifiedRange.Length,
+				minRange = weapon.MinRange.Length,
+				weapon.ReloadDelay,
+				fireDelay = own ? armament.FireDelay : (int?)null,
+				weapon.Burst,
+				burstRemaining = own ? armament.Burst : (int?)null,
+				active = own ? !armament.IsTraitDisabled && !armament.IsTraitPaused : (bool?)null,
+				projectileSpeeds = weapon.Projectile is BulletInfo bullet ? bullet.Speed.Select(s => s.Length).ToArray() : [],
+				damageWarheads = weapon.Warheads.OfType<DamageWarhead>().Select(DamageView).ToArray()
+			};
+		}
+
+		static object DamageView(DamageWarhead warhead)
+		{
+			var spread = warhead as SpreadDamageWarhead;
+			return new
+			{
+				warhead.Damage,
+				warhead.Versus,
+				falloff = spread?.Falloff.ToArray(),
+				range = spread == null ? null : spread.Range.IsDefault
+					? Enumerable.Range(0, spread.Falloff.Length).Select(i => i * spread.Spread.Length).ToArray()
+					: spread.Range.Select(r => r.Length).ToArray()
+			};
+		}
+
+		static object ProjectileView(Player player, Bullet bullet)
+		{
+			var own = bullet.SourceOwner == player;
+			var revealTarget = player.Shroud.IsVisible(bullet.TargetPosition);
+			return new
+			{
+				own,
+				bullet.Position.X,
+				bullet.Position.Y,
+				bullet.Position.Z,
+				velocityX = bullet.Velocity.X,
+				velocityY = bullet.Velocity.Y,
+				velocityZ = bullet.Velocity.Z,
+				targetX = revealTarget ? bullet.TargetPosition.X : (int?)null,
+				targetY = revealTarget ? bullet.TargetPosition.Y : (int?)null,
+				targetZ = revealTarget ? bullet.TargetPosition.Z : (int?)null,
+				ticksRemaining = revealTarget ? bullet.TicksRemaining : (int?)null
+			};
+		}
+	}
+}

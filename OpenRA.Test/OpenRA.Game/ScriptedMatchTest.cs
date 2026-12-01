@@ -17,6 +17,24 @@ namespace OpenRA.Test
 			Assert.Throws<ArgumentException>(() => new LaunchArguments(new Arguments("Launch.MaxTicks=0")));
 		}
 
+		[Test]
+		public void ParsesEpisodesAtSeedBoundary()
+		{
+			var options = new LaunchArguments(new Arguments("Launch.Map=arena", "Launch.Episodes=2", "Launch.Seed=2147483646"));
+			Assert.That(options.Episodes, Is.EqualTo(2));
+		}
+
+		[TestCase("Launch.Map=arena", "Launch.Episodes=0", "Launch.Seed=1", "must be positive")]
+		[TestCase("Launch.Map=arena", "Launch.Episodes=-1", "Launch.Seed=1", "must be positive")]
+		[TestCase("Launch.Map=arena", "Launch.Episodes=2", "Launch.Seed=2147483647", "valid seed")]
+		[TestCase("Launch.Map=arena", "Launch.Episodes=1", "Launch.Spectate=true", "requires Launch.Seed")]
+		[TestCase("Launch.Replay=arena", "Launch.Episodes=1", "Launch.Seed=1", "requires Launch.Map")]
+		public void RejectsInvalidEpisodeOptions(string map, string episodes, string seed, string error)
+		{
+			var exception = Assert.Throws<ArgumentException>(() => new LaunchArguments(new Arguments(map, episodes, seed)));
+			Assert.That(exception.Message, Does.Contain(error));
+		}
+
 		[TestCase("Multi1:rush", "Invalid bot slot")]
 		[TestCase("Multi0:unknown", "Unknown bot type")]
 		[TestCase("Multi0:rush,Multi0:rush", "Invalid bot slot")]

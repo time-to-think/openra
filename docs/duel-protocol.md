@@ -1,0 +1,103 @@
+# Duel policy protocol v1
+
+A scripted Red Alert duel can select the `external` bot for either or both map slots. The trainer listens on IPv4 loopback before starting OpenRA. OpenRA opens a TCP connection for each external slot and keeps it through successive episodes in the same process. For two external slots, the trainer must serve both connections independently so the game loop can synchronously query each policy.
+
+The 24 x 24 clear arena starts a stock Flak Truck in Multi0 at cell (9, 12) and a stock V2 Launcher in Multi1 at (14, 12). Fog is off and the map is fully explored. The duel-auto bot issues no orders. Its unit uses the stock AI stance, AttackAnything. Destroying the opposing unit wins. Reaching the tick limit with both units alive gives a draw.
+
+## Duel Dodge
+
+Use `Launch.Map=duel-dodge` with `Launch.Bots=Multi0:external,Multi1:duel-auto` for the sustained dodge task. The 24 x 24 arena has dry land in columns 1 through 10 and water in columns 11 through 24. Fog is disabled. Multi0 controls a stock Tesla Tank and Multi1 controls a stock Cruiser. A unit death ends the match. If both units survive until the tick limit, the match is a draw. The example's 3000-tick limit also works for this map.
+
+The map script draws from the seeded world RNG. The tank starts at x=9 or 10, y=5 through 20. The cruiser starts at x=16 and at most one row above or below the tank. It holds fire for 6 through 36 ticks and then uses its stock AI stance, `AttackAnything`. Its two turrets start at body-relative facings 0 and 384, so their two-shell bursts can arrive separately. The map uses the stock unit and weapon rules.
+
+For a trainer using protocol v1:
+
+- Select the tank's ground weapon `TTankZap` by name or supported target. It has range 7168 world units and a 120-tick reload. Once fired, it applies damage on its first effect tick. The cruiser's `8Inch` shells take time to travel and keep their launch-time destination.
+- Read the own actor's `terrain` patch to mask moves onto water. A two-cell offset selects an entry directly in the 5 x 5 patch. The action indices and coordinate units are unchanged.
+- Consume the variable-length `projectiles` list. The cruiser has two turrets and each fires a two-round burst, so an encoder that retains only two bullets can discard incoming shells. Each observation contains every currently visible Bullet. A decision at interval 2 spans two simulation ticks.
+
+## Launching a duel
+
+Build OpenRA and install Red Alert assets in the support directory. Start your trainer on port 47001, then run the following from the repository root in PowerShell. Create the support directory first and choose unused output file names for a fresh run.
+
+```powershell
+$env:OPENRA_POLICY_PORT_Multi0 = '47001'
+$support = Join-Path $PWD 'Support/rl'
+dotnet bin/OpenRA.dll Game.Mod=ra Game.Platform=Null "Engine.EngineDir=$PWD" "Engine.SupportDir=$support" Launch.Map=duel-arena Launch.Spectate=true Launch.Bots=Multi0:external,Multi1:duel-auto Launch.Unthrottled=true Launch.Seed=123 Launch.MaxTicks=3000 Launch.Episodes=2 "Launch.ResultFile=$support/duel.jsonl" "Launch.SyncTrace=$support/duel.csv"
+```
+
+The bridge runs in scripted launch mode, which requires at least one of `Launch.Episodes`, `Launch.ResultFile`, or `Launch.MaxTicks`. Choose `external` for the slot that the trainer will control and use `duel-auto` for the arena's autonomous opponent. With `Launch.Episodes=2 Launch.Seed=123`, OpenRA uses seeds 123 and 124. Batch results append one JSON object per episode to the result file. A run without `Launch.Episodes` writes one JSON object and replaces that result file. The optional trace appends `worldTick,syncHash` rows without a header or episode column. The world tick restarts for each episode. Compare traces from clean output files with the same build, map, settings, seeds, and sequence of accepted actions. External policy randomness and wall-clock timings are outside engine determinism. Use a fresh process or a distinct output path per concurrent run. Give each process its own support directory and policy port.
+
+| Environment variable | Meaning | Default |
+| --- | --- | --- |
+| `OPENRA_POLICY_PORT_Multi0`, `OPENRA_POLICY_PORT_Multi1` | Trainer port for that map slot | `OPENRA_POLICY_PORT` |
+| `OPENRA_POLICY_PORT` | Fallback trainer port | Required if no slot override |
+| `OPENRA_POLICY_INTERVAL` | World ticks between observations | `2` |
+| `OPENRA_POLICY_TIMEOUT_MS` | Wall-clock timeout in milliseconds for connecting, exchanging one action, or sending an end message | `5000` |
+
+Messages are UTF-8 JSON objects terminated by a newline. The connection opens on the first world tick and observations are sent at positive multiples of the interval. A trainer replies to each observation with exactly one action message. OpenRA waits for the reply before advancing. Each connection numbers episodes starting at 1. Ticks and actor IDs are local to an episode. Each episode concludes with an `end` message, which requires no reply. An episode that finishes before the first scheduled observation can begin with `end`.
+
+## Observation
+
+The snapshot is taken during the policy bot's trait tick, after actor activity ticks and before the current tick advances effects. Receipt of an action queues standard OpenRA orders for the normal order-processing frame. Its effects may become visible in a later observation. The example shows the own actor entry from a duel observation. Tick numbers are simulation ticks; the wall-clock budget applies to each policy exchange.
+
+```json
+{
+  "kind": "observation",
+  "version": 1,
+  "slot": "Multi0",
+  "episode": 1,
+  "tick": 2,
+  "map": {"left": 1, "top": 1, "right": 25, "bottom": 25},
+  "actors": [
+    {
+      "id": 5, "type": "ftrk", "own": true, "x": 9728, "y": 12800, "z": 0,
+      "cellX": 9, "cellY": 12, "hp": 15000, "maxHp": 15000, "facing": 768, "idle": true, "speed": 113,
+      "legalActions": ["noop", "stop", "move", "attack"],
+      "weapons": [
+        {"name":"FLAK-23-AA","range":8192,"minRange":0,"reloadDelay":10,"fireDelay":0,"burst":1,"burstRemaining":1,"active":true,"projectileSpeeds":[],"damageWarheads":[{"damage":1200,"versus":{},"falloff":[100,37,14,5,0],"range":[0,213,426,639,852]}]},
+        {"name":"FLAK-23-AG","range":6144,"minRange":0,"reloadDelay":10,"fireDelay":0,"burst":1,"burstRemaining":1,"active":true,"projectileSpeeds":[],"damageWarheads":[{"damage":2000,"versus":{"None":40,"Wood":10,"Light":60,"Heavy":10,"Concrete":20},"falloff":[100,37,14,5,0],"range":[0,213,426,639,852]}]}
+      ]
+    }
+  ],
+  "projectiles": [],
+  "rejectedOrders": []
+}
+```
+
+- `map` gives the playable bounds. Right and bottom are exclusive. Cells use the rectangular RA grid.
+- `actors` lists live actors with health and a position, ordered by actor ID. It includes all own actors and currently visible enemy actors. Enemies must pass the querying player's shroud and the actor's visibility rules. Each actor has `id`, ruleset actor `type`, `own`, world position `x`/`y`/`z`, `cellX`/`cellY`, `hp`, `maxHp`, `facing`, `idle`, `speed` and `weapons`. Facing is in 1/1024 of a full turn, speed is world units per tick, and a cell spans 1024 world units. Facing can be null for actors without facing. `idle` and `speed` are null for enemy actors and `speed` is null for own actors without ground movement.
+- For an owned actor, `legalActions` lists command kinds supported by its active movement and attack traits. The engine validates the destination or target of each order separately. Enemy `legalActions` is null.
+- `terrain` is an additive v1 field available on own actors with ground movement. It is null for other actors and may be absent on older v1 engines. Its 25 integers describe the 5 by 5 area centered on `cellX`/`cellY`, with row-major offsets from (-2, -2) through (+2, +2). The offset (`dx`, `dy`) is at index `(dy + 2) * 5 + (dx + 2)`. The values are `0` for outside the playable map, `1` for unexplored or currently fogged cells, `2` for terrain blocked for this actor, and `3` for passable terrain. Terrain is evaluated on the ground layer using this actor's locomotor and ignores occupancy by other actors. An unknown cell may still accept a move order. For explored destinations the bridge checks only the destination's terrain passability. OpenRA then finds a path, which can go around intervening obstacles.
+- Each weapon reports its ruleset `name`, `range`, `minRange`, `reloadDelay`, `fireDelay`, `burst`, `burstRemaining`, `active`, configured bullet `projectileSpeeds`, and `damageWarheads`. Distances are in world units and delays are in ticks. Enemy range is the static configured value and enemy `fireDelay`, `burstRemaining` and `active` are null. Each damage warhead exposes base `damage`, armor percentages in `versus`, and `falloff` percentages at the listed world-distance `range` values for spread damage, or null falloff and range for other damage types. Damage is ruleset data before per-shot and target modifiers.
+- `projectiles` lists visible in-flight Bullet projectiles. Each entry has `own`, world position `x`/`y`/`z`, displacement over the last projectile tick as `velocityX`/`velocityY`/`velocityZ`, destination `targetX`/`targetY`/`targetZ`, and `ticksRemaining` until the current flight segment ends if it continues without collision. Destination and remaining time are null when the destination is outside current visibility.
+- `rejectedOrders` lists rejected orders from the previous action as `{ "index": 0, "reason": "invalid-target" }` using zero-based indices into that action's `orders`. A new episode starts with no rejections.
+
+## Action
+
+```json
+{"kind":"action","version":1,"episode":1,"tick":2,"orders":[{"actor":5,"action":"move","x":10,"y":12}]}
+```
+
+The action header echoes the observation version, episode and tick. Send an empty `orders` array to leave all units on their current orders. A single action can contain up to 64 orders and 65,536 bytes before the terminating newline.
+
+| Action | Fields besides `actor` | Effect |
+| --- | --- | --- |
+| `noop` | None | Leaves the actor's activity alone. |
+| `move` | `x`, `y` | Orders a mobile actor to a playable cell. The bridge checks terrain passability on explored cells and defers the path and traffic checks to OpenRA. A move into unexplored terrain requires a locomotor that supports it. |
+| `attack` | `target` | Issues a regular attack against an observed, still-visible enemy that the actor can target. OpenRA can move the unit into range and handles aiming, reload and firing. |
+| `stop` | None | Cancels the current order. The unit's normal stance and automatic targeting still apply. |
+
+Orders are processed in array order. The first valid order for an owned live actor is accepted. A subsequent valid order for that actor in the same action is rejected as `duplicate-actor`. The engine reports other rejected commands as `invalid-actor`, `invalid-action`, `invalid-cell`, `cannot-move`, `invalid-target` or `cannot-attack`. An absent, incorrectly typed, or out-of-range order field is handled as a rejected order when that field is required by its action. Rejected commands leave the actor's orders untouched. Malformed JSON, an invalid message envelope, an oversized reply, disconnect, or timeout ends the scripted run with an error result.
+
+## Episode end
+
+```json
+{"kind":"end","version":1,"slot":"Multi0","episode":1,"tick":119,"reason":"gameover","outcome":"win","rejectedOrders":[]}
+```
+
+`reason` is `gameover`, `timeout` for the world tick limit, or `error`. Outcome is from the external slot's perspective and can be `win`, `loss` or `draw`. The end frame carries any outstanding order rejections. A failed connection may close without receiving an end frame. The scripted result file records engine-side errors.
+
+## Protocol tests
+
+Run the codec and action-shape tests with `dotnet test OpenRA.Test --filter FullyQualifiedName~DuelPolicyProtocolTest`.

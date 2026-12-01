@@ -49,6 +49,9 @@ namespace OpenRA
 		[Desc("Write the match result as JSON and exit.")]
 		public string ResultFile;
 
+		[Desc("Run this many consecutive seeded local matches, incrementing the seed and writing JSON Lines if ResultFile is set.")]
+		public int? Episodes;
+
 		[Desc("Advance match ticks as quickly as possible.")]
 		public bool Unthrottled;
 
@@ -66,6 +69,21 @@ namespace OpenRA
 
 			if (MaxTicks <= 0)
 				throw new ArgumentException("Launch.MaxTicks must be positive.");
+
+			if (Episodes is int episodes)
+			{
+				if (episodes <= 0)
+					throw new ArgumentException("Launch.Episodes must be positive.");
+
+				if (string.IsNullOrEmpty(Map) || !string.IsNullOrEmpty(URI) || !string.IsNullOrEmpty(Connect) || !string.IsNullOrEmpty(Replay))
+					throw new ArgumentException("Launch.Episodes requires Launch.Map and a local match.");
+
+				if (Seed is not int seed || seed + (long)episodes - 1 > int.MaxValue)
+					throw new ArgumentException("Launch.Episodes requires Launch.Seed and a valid seed for every episode.");
+
+				if (!string.IsNullOrEmpty(Benchmark))
+					throw new ArgumentException("Launch.Episodes cannot be combined with Launch.Benchmark.");
+			}
 		}
 
 		public ConnectionTarget GetConnectEndPoint()
