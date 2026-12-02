@@ -10,6 +10,8 @@ import sys
 MAPS = {
     "economy-league-crossroads-fog": "eb6ddcfc8d1aaafd6b9e1669648e2b70489e2c7d",
     "economy-league-basin-fog": "7238c1bc2798c2d5a1b29acd647637b5d7e7a131",
+    "economy-league-ridge-fog": "eec14e40a7ae38c9b8f9752213257f6c0a57c319",
+    "economy-league-fork-fog": "f20376e9540257a03795d6496191ec0b1bfa29da",
 }
 DEFAULT_MAP = next(iter(MAPS))
 ROOT = Path(__file__).resolve().parents[1]

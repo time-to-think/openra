@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from .engine import DEFAULT_MAP, SLOTS, engine_path, resolve_map, stage_content
+from .engine import DEFAULT_MAP, MAPS, SLOTS, engine_path, resolve_map, stage_content
 from .match import OUTCOMES, play
 
 
@@ -25,7 +25,10 @@ def arguments(argv):
     parser = argparse.ArgumentParser(prog="python -m model_arena", description=__doc__)
     parser.add_argument("model_a", type=Path, metavar="MODEL_A", help="path to an .oramdl or .onnx submission")
     parser.add_argument("model_b", type=Path, metavar="MODEL_B", help="path to an .oramdl or .onnx submission")
-    parser.add_argument("--map", default=DEFAULT_MAP, help=f"development fog map name or UID (default: {DEFAULT_MAP})")
+    parser.add_argument(
+        "--map", default=DEFAULT_MAP,
+        help=f"training map name ({', '.join(MAPS)}) or UID (default: {DEFAULT_MAP})",
+    )
     parser.add_argument("--seed", type=seed_value, default=1, help="match seed (default: 1)")
     parser.add_argument("--headless", action="store_true", help="run without a window and unthrottle the match")
     parser.add_argument("--swap-sides", action="store_true", help="play a second match with the same seed and reversed seats")
