@@ -22,6 +22,8 @@ EA has not endorsed and does not support this product.
 
 Check our [Playing the Game](https://github.com/OpenRA/OpenRA/wiki/Playing-the-game) Guide to win multiplayer matches.
 
+Run pretrained Red Alert models against each other with the [OpenRA Model Arena](docs/model-arena.md).
+
 ## Contribute
 
 * Please read [INSTALL.md](https://github.com/OpenRA/OpenRA/blob/bleed/INSTALL.md) and [Compiling](https://github.com/OpenRA/OpenRA/wiki/Compiling) on how to set up an OpenRA development environment.
