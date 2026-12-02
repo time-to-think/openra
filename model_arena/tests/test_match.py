@@ -28,12 +28,19 @@ def frames_and_result():
 
 
 class ModelArenaTest(unittest.TestCase):
-    def test_map_uids_resolve_to_development_fog_maps(self):
+    def test_map_uids_resolve_to_training_fog_maps(self):
+        self.assertEqual(DEFAULT_MAP, "economy-league-crossroads-fog")
+        self.assertEqual(set(MAPS), {f"economy-league-{name}-fog" for name in ("crossroads", "basin", "ridge", "fork")})
         for name, uid in MAPS.items():
-            self.assertEqual(arena.resolve_map(name), (name, uid))
-            self.assertEqual(arena.resolve_map(uid), (name, uid))
+            with self.subTest(map=name):
+                self.assertEqual(arena.resolve_map(name), (name, uid))
+                self.assertEqual(arena.resolve_map(uid.upper()), (name, uid))
+                rules = (ROOT / "mods" / "ra" / "maps" / name / "map.yaml").read_text(encoding="utf-8")
+                for setting in ("FogCheckboxEnabled: True", "FogCheckboxLocked: True",
+                                "ExploredMapCheckboxEnabled: False", "ExploredMapCheckboxLocked: True"):
+                    self.assertIn(setting, rules)
         with self.assertRaisesRegex(ValueError, "Unknown arena map"):
-            arena.resolve_map("economy-league-fork-fog")
+            arena.resolve_map("economy-league-fork")
 
     def test_stage_only_required_game_assets(self):
         with TemporaryDirectory(prefix="OpenRA assets ") as tmp:
