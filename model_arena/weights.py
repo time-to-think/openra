@@ -1,5 +1,7 @@
 """Read fixed-architecture OpenRA policies and run CPU inference."""
 
+from __future__ import annotations
+
 import base64
 import binascii
 import hashlib
@@ -12,7 +14,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
+
+if TYPE_CHECKING:
+    from .onnx_model import OnnxModel
 
 
 MAX_MODEL_BYTES = 256 * 1024
@@ -150,7 +155,7 @@ def _nonblocking_open(path, flags):
     return os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
 
 
-def _read_model(path: str | Path) -> bytes:
+def _read_model(path: str | Path, max_bytes: int = MAX_MODEL_BYTES) -> bytes:
     path = Path(path)
     if not stat.S_ISREG(path.stat().st_mode):
         raise ModelFormatError("model must be a regular file")
@@ -158,10 +163,18 @@ def _read_model(path: str | Path) -> bytes:
     with open(path, "rb", opener=_nonblocking_open) as file:
         if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
             raise ModelFormatError("model must be a regular file")
-        return file.read(MAX_MODEL_BYTES + 1)
+        return file.read(max_bytes + 1)
 
 
-def load_model(path: str | Path) -> Model:
+def load_model(path: str | Path) -> Model | OnnxModel:
+    if Path(path).suffix.lower() == ".onnx":
+        try:
+            from .onnx_model import load_onnx
+        except ImportError as exc:
+            raise ModelFormatError(
+                "ONNX requires optional dependencies from model_arena/requirements-onnx.txt"
+            ) from exc
+        return load_onnx(path)
     raw = _read_model(path)
     if len(raw) > MAX_MODEL_BYTES:
         raise ModelFormatError(f"model exceeds {MAX_MODEL_BYTES} bytes")
