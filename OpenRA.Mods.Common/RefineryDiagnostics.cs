@@ -73,6 +73,7 @@ namespace OpenRA.Mods.Common
 
 			var isPort = cell == actor.World.Map.CellContaining(dockClient.ReservedHost.DockPosition);
 			Actor blocker = null;
+
 			// Ignoring one occupant must make this very cell enterable under the same native movement check.
 			if (!temporaryBlocker && ignoredActor == null)
 				foreach (var other in actor.World.ActorMap.GetActorsAt(cell))
@@ -93,10 +94,18 @@ namespace OpenRA.Mods.Common
 				if (waiting ? !lookahead : isPort)
 					Write(new
 					{
-						kind = waiting ? "move_wait" : "port_step_failed", tick = actor.World.WorldTick,
-						slot = actor.Owner.InternalName, actor = actor.ActorID, host = host.ActorID, port = isPort, lookahead,
-						blocker = blocker?.ActorID, blockerType = blocker?.Info.Name, blockerSlot = blocker?.Owner.InternalName,
-						blockerHost = harvester?.DockClientManager.ReservedHostActor?.ActorID, cause,
+						kind = waiting ? "move_wait" : "port_step_failed",
+						tick = actor.World.WorldTick,
+						slot = actor.Owner.InternalName,
+						actor = actor.ActorID,
+						host = host.ActorID,
+						port = isPort,
+						lookahead,
+						blocker = blocker?.ActorID,
+						blockerType = blocker?.Info.Name,
+						blockerSlot = blocker?.Owner.InternalName,
+						blockerHost = harvester?.DockClientManager.ReservedHostActor?.ActorID,
+						cause,
 					});
 			};
 		}
@@ -106,8 +115,12 @@ namespace OpenRA.Mods.Common
 			if (actor.Info.HasTraitInfo<HarvesterInfo>() && (host == null || host.Info.HasTraitInfo<RefineryInfo>()))
 				Write(new
 				{
-					kind, tick = actor.World.WorldTick, slot = actor.Owner.InternalName,
-					actor = actor.ActorID, host = host?.ActorID, reservations = (dock as DockHost)?.ReservationCount,
+					kind,
+					tick = actor.World.WorldTick,
+					slot = actor.Owner.InternalName,
+					actor = actor.ActorID,
+					host = host?.ActorID,
+					reservations = (dock as DockHost)?.ReservationCount,
 				});
 		}
 
@@ -116,8 +129,13 @@ namespace OpenRA.Mods.Common
 			if (requested > 0 && host.Info.HasTraitInfo<RefineryInfo>())
 				Write(new
 				{
-					kind = "bale", tick = actor.World.WorldTick, slot = actor.Owner.InternalName,
-					actor = actor.ActorID, host = host.ActorID, requested, accepted,
+					kind = "bale",
+					tick = actor.World.WorldTick,
+					slot = actor.Owner.InternalName,
+					actor = actor.ActorID,
+					host = host.ActorID,
+					requested,
+					accepted,
 				});
 		}
 
@@ -128,8 +146,14 @@ namespace OpenRA.Mods.Common
 
 			Write(new
 			{
-				kind = "refinery_credit", tick = host.World.WorldTick, slot = host.Owner.InternalName,
-				host = host.ActorID, requested, accepted, credited, storageFree,
+				kind = "refinery_credit",
+				tick = host.World.WorldTick,
+				slot = host.Owner.InternalName,
+				host = host.ActorID,
+				requested,
+				accepted,
+				credited,
+				storageFree,
 			});
 		}
 	}
