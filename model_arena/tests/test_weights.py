@@ -2,7 +2,10 @@ import base64
 import hashlib
 import json
 import math
+import os
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -98,6 +101,46 @@ class WeightsTest(unittest.TestCase):
                 else:
                     data["tensors"]["extra.actor.weight"] = ""
                 self.load(data)
+
+    def test_rejects_directory(self):
+        with self.assertRaisesRegex(ModelFormatError, "regular file"):
+            load_model(self.path.parent)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires POSIX FIFO support")
+    def test_rejects_fifo(self):
+        os.mkfifo(self.path)
+        with self.assertRaisesRegex(ModelFormatError, "regular file"):
+            load_model(self.path)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires POSIX FIFO support")
+    def test_rejects_fifo_swapped_in_after_stat(self):
+        os.mkfifo(self.path)
+        probe = """
+import stat
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from model_arena.weights import ModelFormatError, load_model
+
+with patch.object(Path, "stat", return_value=SimpleNamespace(st_mode=stat.S_IFREG)):
+    try:
+        load_model(sys.argv[1])
+    except ModelFormatError as error:
+        if str(error) == "model must be a regular file":
+            sys.exit(0)
+sys.exit(1)
+"""
+        result = subprocess.run([sys.executable, "-B", "-c", probe, str(self.path)], timeout=5)
+        self.assertEqual(result.returncode, 0)
+
+    @unittest.skipUnless(os.name == "posix", "symlinks may need extra privileges")
+    def test_loads_symlink_to_regular_file(self):
+        expected = self.load(submission())
+        link = self.path.with_name("link.oramdl")
+        link.symlink_to(self.path.name)
+        self.assertEqual(load_model(link).sha256, expected.sha256)
 
     def test_finite_float32_limits_do_not_overflow_inference(self):
         data = submission()
