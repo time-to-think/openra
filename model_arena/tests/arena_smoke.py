@@ -1,5 +1,6 @@
 """Run the built engine and two synthetic models against the official RA assets."""
 
+import argparse
 import hashlib
 import io
 import json
@@ -64,20 +65,69 @@ def install_assets(support):
     return support / "Content" / "ra"
 
 
-def smoke(directory):
+def write_legacy(path, postcontact, bias):
+    model = submission(postcontact)
+    set_tensor(model, "macro.actor.bias", [bias] + [0] * 9)
+    path.write_text(json.dumps(model), encoding="utf-8")
+    return model["architecture"]
+
+
+def write_onnx(path):
+    from onnx import TensorProto, helper
+
+    def tensor(name, dimensions, values):
+        return helper.make_tensor(name, TensorProto.FLOAT, dimensions, values)
+
+    def info(name, width):
+        return helper.make_tensor_value_info(name, TensorProto.FLOAT, [1, width])
+
+    architecture = "ra-g8-v1"
+    inputs, outputs, parameters, nodes = [], [], [], []
+    for head, width, actions in (
+        ("macro", 31, 10), ("tactics", 72, 3), ("factory", 69, 2), ("terrain", 69, 3), ("fog", 70, 3),
+    ):
+        obs, logits = f"{head}_obs", f"{head}_logits"
+        inputs.append(info(obs, width))
+        outputs.append(info(logits, actions))
+        features = obs
+        if head == "macro":
+            outputs.append(info("macro_embedding", 64))
+            parameters.append(tensor("embedding_weights", [width, 64], [0.125] + [0.0] * (width * 64 - 1)))
+            nodes.extend((
+                helper.make_node("MatMul", [obs, "embedding_weights"], ["embedding_linear"]),
+                helper.make_node("Relu", ["embedding_linear"], ["macro_embedding"]),
+            ))
+            features, width = "macro_embedding", 64
+        weights, bias, scores = f"{head}_weights", f"{head}_bias", f"{head}_scores"
+        parameters.extend((
+            tensor(weights, [width, actions], [0.25] + [0.0] * (width * actions - 1)),
+            tensor(bias, [1, actions], [1.0] + [0.0] * (actions - 1)),
+        ))
+        nodes.extend((
+            helper.make_node("MatMul", [features, weights], [scores]),
+            helper.make_node("Add", [scores, bias], [logits]),
+        ))
+    graph = helper.make_graph(nodes, "arena-smoke", inputs, outputs, parameters)
+    model = helper.make_model(graph, ir_version=8, opset_imports=[helper.make_opsetid("", 17)])
+    helper.set_model_props(model, {"openra.format_version": "1", "openra.architecture": architecture})
+    path.write_bytes(model.SerializeToString())
+    return architecture
+
+
+def smoke(directory, use_onnx):
     content = install_assets(directory)
-    models = {}
-    for name, postcontact, bias in (("A", False, 1.0), ("B", True, -1.0)):
-        model = submission(postcontact)
-        set_tensor(model, "macro.actor.bias", [bias] + [0] * 9)
-        path = directory / f"{name}.oramdl"
-        data = json.dumps(model).encode("utf-8")
-        path.write_bytes(data)
-        models[name] = (path.name, hashlib.sha256(data).hexdigest(), model["architecture"])
+    first = directory / ("A.onnx" if use_onnx else "A.oramdl")
+    second = directory / "B.oramdl"
+    first_arch = write_onnx(first) if use_onnx else write_legacy(first, False, 1.0)
+    second_arch = write_legacy(second, True, -1.0)
+    models = {
+        name: (path.name, hashlib.sha256(path.read_bytes()).hexdigest(), architecture)
+        for name, path, architecture in (("A", first, first_arch), ("B", second, second_arch))
+    }
 
     map_name = "economy-league-basin-fog"
     result = subprocess.run(
-        [sys.executable, "-B", "-m", "model_arena", str(directory / "A.oramdl"), str(directory / "B.oramdl"),
+        [sys.executable, "-B", "-m", "model_arena", str(first), str(second),
          "--headless", "--seed", "9", "--swap-sides", "--map", map_name, "--content", str(content)],
         check=True, stdout=subprocess.PIPE, encoding="utf-8",
     )
@@ -100,5 +150,8 @@ def smoke(directory):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--onnx", action="store_true", help="use a synthetic ONNX graph in the first seat")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="openra-arena-smoke-") as directory:
-        smoke(Path(directory))
+        smoke(Path(directory), args.onnx)

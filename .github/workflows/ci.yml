@@ -70,6 +70,16 @@ jobs:
         timeout-minutes: 5
         run: python -B -m model_arena.tests.arena_smoke
 
+      - name: Install ONNX Model Arena Dependencies
+        run: python -m pip install --only-binary=:all: -r model_arena/requirements-onnx.txt
+
+      - name: Test ONNX Model Arena
+        run: python -B -m unittest discover -s model_arena/tests -v
+
+      - name: Run Headless ONNX Model Arena
+        timeout-minutes: 5
+        run: python -B -m model_arena.tests.arena_smoke --onnx
+
       - name: Check Mods
         run: |
           choco install lua --version 5.1.5.52 --no-progress
@@ -111,3 +121,13 @@ jobs:
       - name: Run Headless Model Arena
         timeout-minutes: 5
         run: python -B -m model_arena.tests.arena_smoke
+
+      - name: Install ONNX Model Arena Dependencies
+        run: python -m pip install --only-binary=:all: -r model_arena/requirements-onnx.txt
+
+      - name: Test ONNX Model Arena
+        run: python -B -m unittest discover -s model_arena/tests -v
+
+      - name: Run Headless ONNX Model Arena
+        timeout-minutes: 5
+        run: python -B -m model_arena.tests.arena_smoke --onnx
