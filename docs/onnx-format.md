@@ -1,0 +1,33 @@
+# OpenRA ONNX Arena Contract
+
+A submission is a single self-contained `.onnx` file evaluated on the CPU. The arena uses the same Red Alert controller, observations, action masks, and order composition for either submission format. An ONNX graph supplies scores and a macro embedding to that controller.
+
+## Graph interface
+
+Export a model with ONNX IR version 8 and opset 17 in the default domain. Set the following string entries in the model metadata.
+
+| Key | Value |
+| --- | --- |
+| `openra.format_version` | `1` |
+| `openra.architecture` | `ra-g8-v1` or `ra-g8-postcontact-v1` |
+
+Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. Only `ra-g8-postcontact-v1` uses the `postcontact` head.
+
+| Head | Input (width) | Output (width) | Logit order |
+| --- | --- | --- | --- |
+| Macro | `macro_obs` (31) | `macro_logits` (10) | Produce `e1`, `e2`, `e3`, `harv`, `apc`, `ftrk`, then wait, target army, target barracks, target factory |
+| Tactics | `tactics_obs` (72) | `tactics_logits` (3) | Attack, defend, regroup |
+| Factory | `factory_obs` (69) | `factory_logits` (2) | Army, factory |
+| Terrain | `terrain_obs` (69) | `terrain_logits` (3) | Skip, near, approach |
+| Fog | `fog_obs` (70) | `fog_logits` (3) | Keep, scout, investigate |
+| Post-contact | `postcontact_obs` (12) | `postcontact_logits` (3) | Attack, regroup, rescout |
+
+Provide `macro_embedding` with width 64 as another output of `macro_obs`. The controller prepends that embedding to the local feature vectors for tactics, factory, terrain, and fog. Each output must structurally depend on its own head's input only. The graph receives the complete `*_obs` vector for each head, so the controller does the embedding handoff between calls. An optional `<head>_value` output has shape `[1, 1]` and may carry a critic prediction. Play uses the logits and picks the first maximal legal action.
+
+Use the source feature builders as the reference for encodings, normalization, and feature order. The macro head follows [`features`](../model_arena/policy/macro.py), tactics and factory follow [`tactical_options` and `factory_option`](../model_arena/policy/tactics.py), terrain follows [`Fortification.orders`](../model_arena/policy/fortification.py), fog follows [`FrontierMemory.options`](../model_arena/policy/frontier.py), and post-contact follows [`PostContact.decide`](../model_arena/policy/postcontact.py).
+
+## Supported graphs
+
+Use `Gemm`, `MatMul`, `Add`, `Tanh`, `Relu`, and `Identity` with finite float32 parameters embedded in the file. The runtime validates fixed tensor shapes and graph operations before inference. The file limit is 4 MiB, with at most 128 nodes, a maximum tensor width of 512, and a budget of 2 million scalar operations. The graph can vary its hidden widths, layer counts, or allowed activations while preserving the declared interface. For example, the [native smoke test](../model_arena/tests/arena_smoke.py) uses a ReLU macro embedding with `MatMul` and `Add` heads.
+
+Follow the [arena setup and match instructions](model-arena.md) to install support and try an exported model.
