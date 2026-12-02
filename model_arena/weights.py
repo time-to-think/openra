@@ -5,6 +5,8 @@ import binascii
 import hashlib
 import json
 import math
+import os
+import stat
 import struct
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -144,9 +146,23 @@ def _load_module(tensors: dict, name: str, sizes: tuple[int, ...]) -> _Module:
     )
 
 
+def _nonblocking_open(path, flags):
+    return os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+
+
+def _read_model(path: str | Path) -> bytes:
+    path = Path(path)
+    if not stat.S_ISREG(path.stat().st_mode):
+        raise ModelFormatError("model must be a regular file")
+    # The path can change after stat, so check the descriptor before reading.
+    with open(path, "rb", opener=_nonblocking_open) as file:
+        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+            raise ModelFormatError("model must be a regular file")
+        return file.read(MAX_MODEL_BYTES + 1)
+
+
 def load_model(path: str | Path) -> Model:
-    with Path(path).open("rb") as file:
-        raw = file.read(MAX_MODEL_BYTES + 1)
+    raw = _read_model(path)
     if len(raw) > MAX_MODEL_BYTES:
         raise ModelFormatError(f"model exceeds {MAX_MODEL_BYTES} bytes")
     try:
