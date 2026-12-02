@@ -30,7 +30,7 @@ def resolve_map(value):
 
 
 def engine_path(path):
-    engine = (path or ROOT).resolve()
+    engine = (path or ROOT).expanduser().resolve()
     if not (engine / "bin" / "OpenRA.dll").is_file():
         raise ValueError(f"No bin/OpenRA.dll in {engine}. Build the engine using INSTALL.md.")
     if not shutil.which("dotnet"):
@@ -82,7 +82,7 @@ def stage_content(engine, explicit, scratch):
         candidates = tuple(content_paths(engine))
     else:
         path = explicit.expanduser().absolute()
-        candidates = (path.parent if path.name == "v2" else path,)
+        candidates = (path.parent if path.name.casefold() == "v2" else path,)
     for candidate in candidates:
         if all((candidate / name).is_file() for name in required):
             for name in required:
