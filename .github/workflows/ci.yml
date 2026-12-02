@@ -79,8 +79,12 @@ jobs:
           .\make.ps1 test
 
   macos:
-    name: macOS arm64 (.NET 10.0)
-    runs-on: macos-15
+    name: ${{ matrix.runner }} (.NET 10.0)
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Clone Repository
