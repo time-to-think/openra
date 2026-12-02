@@ -66,3 +66,21 @@ jobs:
           $ENV:TREAT_WARNINGS_AS_ERRORS = "true"
           .\make.ps1 check-scripts
           .\make.ps1 test
+
+  macos:
+    name: macOS arm64 (.NET 10.0)
+    runs-on: macos-15
+
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@v7
+
+      - name: Install .NET 10.0
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check Code
+        run: |
+          make check
+          make tests
