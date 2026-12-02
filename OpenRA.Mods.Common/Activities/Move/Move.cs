@@ -246,7 +246,7 @@ namespace OpenRA.Mods.Common.Activities
 			return false;
 		}
 
-		((CPos Cell, SubCell SubCell)? Next, bool ShouldTryAgain) PopPath(Actor self)
+		((CPos Cell, SubCell SubCell)? Next, bool ShouldTryAgain) PopPath(Actor self, bool lookahead = false)
 		{
 			if (path.Count == 0)
 				return (null, false);
@@ -265,6 +265,11 @@ namespace OpenRA.Mods.Common.Activities
 			// Next cell in the move is blocked by another actor
 			if (containsTemporaryBlocker || !mobile.CanEnterCell(nextCell, ignoreActor))
 			{
+				var observeBlock = RefineryDiagnostics.Enabled(self.World)
+					? RefineryDiagnostics.ObserveBlockedStep(self, mobile, nextCell, ignoreActor, containsTemporaryBlocker, lookahead)
+					: null;
+				observeBlock?.Invoke(false);
+
 				// Are we close enough?
 				var cellRange = nearEnough.Length / 1024;
 				if (!containsTemporaryBlocker && (mobile.ToCell - destination.Value).LengthSquared <= cellRange * cellRange && mobile.CanStayInCell(mobile.ToCell))
@@ -309,17 +314,24 @@ namespace OpenRA.Mods.Common.Activities
 				{
 					waitTicksRemaining = mobile.Info.LocomotorInfo.WaitAverage;
 					hasWaited = true;
+					observeBlock?.Invoke(true);
 					return (null, true);
 				}
 
 				if (--waitTicksRemaining >= 0)
+				{
+					observeBlock?.Invoke(true);
 					return (null, true);
+				}
 
 				hasWaited = false;
 
 				// If the blocking actors are already leaving, wait a little longer instead of repathing
 				if (CellIsEvacuating(self, nextCell))
+				{
+					observeBlock?.Invoke(true);
 					return (null, true);
+				}
 
 				// Calculate a new path
 				mobile.RemoveInfluence();
@@ -577,7 +589,7 @@ namespace OpenRA.Mods.Common.Activities
 				var fromSubcellOffset = map.Grid.OffsetOfSubCell(mobile.FromSubCell);
 				var toSubcellOffset = map.Grid.OffsetOfSubCell(mobile.ToSubCell);
 
-				var (nextCell, _) = parent.PopPath(self);
+				var (nextCell, _) = parent.PopPath(self, lookahead: true);
 				if (nextCell != null)
 				{
 					if (!mobile.IsTraitPaused && !mobile.IsTraitDisabled && IsTurn(self, mobile, nextCell.Value.Cell, map))
