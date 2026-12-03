@@ -7,13 +7,19 @@ from google.protobuf.message import DecodeError
 from onnx import ModelProto, TensorProto
 
 from .onnx_ops import fields, operation
-from .weights import _ARCHITECTURES, ModelFormatError
+from .weights import (
+    _ARCHITECTURES, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE, ModelFormatError,
+)
 
 
 MAX_MODEL_BYTES = 4 * 1024 * 1024
 MAX_NODES = 128
 MAX_WIDTH = 512
 MAX_WORK = 2_000_000
+_ONNX_ARCHITECTURES = {
+    **_ARCHITECTURES,
+    REINFORCEMENT_ARCHITECTURE: _ARCHITECTURES[POSTCONTACT_ARCHITECTURE],
+}
 
 
 def dimension_sizes(dims):
@@ -77,7 +83,7 @@ def validated_proto(raw):
     metadata = {entry.key: entry.value for entry in model.metadata_props}
     architecture = metadata.get("openra.architecture")
     if (len(metadata) != len(model.metadata_props)
-            or metadata.get("openra.format_version") != "1" or architecture not in _ARCHITECTURES):
+            or metadata.get("openra.format_version") != "1" or architecture not in _ONNX_ARCHITECTURES):
         raise ModelFormatError("unsupported ONNX model architecture or format version")
     return model, architecture
 
@@ -103,7 +109,7 @@ def validate(raw):
     if (len(graph.node) > MAX_NODES or len(graph.initializer) > MAX_NODES * 3
             or len(graph.value_info) > MAX_NODES * 4):
         raise ModelFormatError("ONNX graph exceeds the supported complexity")
-    inputs, outputs = checked_ports(graph, _ARCHITECTURES[architecture])
+    inputs, outputs = checked_ports(graph, _ONNX_ARCHITECTURES[architecture])
     tensors = {}
 
     def add_tensor(name, shape, sources):

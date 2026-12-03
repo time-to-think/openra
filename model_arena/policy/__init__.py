@@ -4,10 +4,12 @@ Frame encoders and order composition derive from time-to-think/openra-lab-pre
 at 7e43ca9e62405efac55f7773cb4529bc5e02d94f.
 """
 
+from ..weights import G8_ARCHITECTURE, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE
 from .fortification import FORTIFY_ACTIONS, Fortification
 from .frontier import FrontierMemory
 from .macro import WAIT, DecisionController
 from .postcontact import PostContact
+from .reinforcement import Reinforcement
 from .schedule import MAX_ORDERS, OrderSchedule
 from .selection import choose
 from .tactics import factory_option, tactical_options
@@ -116,8 +118,10 @@ def make_controller(model, slot, seed):
     """Create fresh policy state. Argmax inference has no random choices."""
     if slot not in ("Multi0", "Multi1"):
         raise ValueError(f"Unsupported model arena slot: {slot}")
-    if model.architecture == "ra-g8-v1":
+    if model.architecture == G8_ARCHITECTURE:
         return ArenaController(model, slot, None)
-    if model.architecture == "ra-g8-postcontact-v1":
+    if model.architecture == POSTCONTACT_ARCHITECTURE:
         return ArenaController(model, slot, PostContact(model))
+    if model.architecture == REINFORCEMENT_ARCHITECTURE:
+        return Reinforcement(ArenaController(model, slot, PostContact(model)))
     raise ValueError(f"Unsupported model arena architecture: {model.architecture}")
