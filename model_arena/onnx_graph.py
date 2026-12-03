@@ -6,9 +6,10 @@ import numpy as np
 from google.protobuf.message import DecodeError
 from onnx import ModelProto, TensorProto
 
-from .onnx_ops import fields, operation
+from .onnx_ops import fields, gemm_attributes, operation
 from .weights import (
-    _ARCHITECTURES, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE, ModelFormatError,
+    _ARCHITECTURES, FLOOR_ARCHITECTURE, POSTCONTACT_ARCHITECTURE,
+    REINFORCEMENT_ARCHITECTURE, ModelFormatError,
 )
 
 
@@ -19,6 +20,7 @@ MAX_WORK = 2_000_000
 _ONNX_ARCHITECTURES = {
     **_ARCHITECTURES,
     REINFORCEMENT_ARCHITECTURE: _ARCHITECTURES[POSTCONTACT_ARCHITECTURE],
+    FLOOR_ARCHITECTURE: {**_ARCHITECTURES[POSTCONTACT_ARCHITECTURE], "floor": (4, 3)},
 }
 
 
@@ -92,7 +94,7 @@ def checked_ports(graph, heads):
     inputs = {f"{head}_obs": (1, sizes[0]) for head, sizes in heads.items()}
     output_widths = {f"{head}_logits": sizes[-1] for head, sizes in heads.items()}
     output_widths["macro_embedding"] = 64
-    optional = {f"{head}_value" for head in heads}
+    optional = {f"{head}_value" for head in heads if head != "floor"}
     actual = {port.name for port in graph.output}
     if (len(actual) != len(graph.output) or not output_widths.keys() <= actual
             or actual - output_widths.keys() - optional):
@@ -100,6 +102,27 @@ def checked_ports(graph, heads):
     if len(graph.input) != len(inputs) or {port.name for port in graph.input} != inputs.keys():
         raise ModelFormatError("unexpected ONNX input ports")
     return inputs, {name: (1, output_widths.get(name, 1)) for name in sorted(actual)}
+
+
+def validate_floor(graph):
+    floor_nodes = [node for node in graph.node if "floor_obs" in node.input]
+    if len(floor_nodes) != 1:
+        raise ModelFormatError("ONNX floor head must use one affine operator")
+    node = floor_nodes[0]
+    if (node.op_type != "Gemm" or list(node.output) != ["floor_logits"]
+            or len(node.input) != 3 or node.input[0] != "floor_obs"
+            or gemm_attributes(node.attribute) != {"transB": 1}
+            or any("floor_logits" in other.input for other in graph.node)):
+        raise ModelFormatError("ONNX floor head must use one affine operator")
+
+    initializers = {tensor.name: tensor for tensor in graph.initializer}
+    weight, bias = (initializers.get(name) for name in node.input[1:])
+    if (weight is None or tuple(weight.dims) != (3, 4)
+            or bias is None or tuple(bias.dims) != (3,)):
+        raise ModelFormatError("ONNX floor head requires embedded [3, 4] weights and [3] bias")
+    if any(name in other.input for name in (weight.name, bias.name)
+           for other in graph.node if list(other.output) != ["floor_logits"]):
+        raise ModelFormatError("ONNX floor parameters must be exclusive to the floor head")
 
 
 def validate(raw):
@@ -151,4 +174,6 @@ def validate(raw):
             raise ModelFormatError(f"incorrect ONNX output shape for {port.name!r}")
         if sources != {f"{port.name.rsplit('_', 1)[0]}_obs"}:
             raise ModelFormatError(f"ONNX output {port.name!r} must depend on its own observation")
+    if architecture == FLOOR_ARCHITECTURE:
+        validate_floor(graph)
     return model.SerializeToString(), architecture, inputs, outputs
