@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from model_arena.weights import MAX_MODEL_BYTES, ModelFormatError, load_model
+from model_arena.weights import MAX_MODEL_BYTES, REINFORCEMENT_ARCHITECTURE, ModelFormatError, load_model
 
 
 def submission(postcontact=False):
@@ -81,6 +81,7 @@ class WeightsTest(unittest.TestCase):
             {**submission(), "version": True},
             {**submission(), "version": 1.0},
             {**submission(), "architecture": []},
+            {**submission(postcontact=True), "architecture": REINFORCEMENT_ARCHITECTURE},
             {**submission(), "tensors": []},
             {**submission(), "extra": {}},
         ):

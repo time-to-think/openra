@@ -1,6 +1,6 @@
 # OpenRA ONNX Arena Contract
 
-A submission is a single self-contained `.onnx` file evaluated on the CPU. The arena uses the same Red Alert controller, observations, action masks, and order composition for either submission format. An ONNX graph supplies scores and a macro embedding to that controller.
+A submission is a single self-contained `.onnx` file evaluated on the CPU. An ONNX graph supplies scores and a macro embedding to the selected Red Alert controller.
 
 ## Graph interface
 
@@ -9,9 +9,9 @@ Export a model with ONNX IR version 8 and opset 17 in the default domain. Set th
 | Key | Value |
 | --- | --- |
 | `openra.format_version` | `1` |
-| `openra.architecture` | `ra-g8-v1` or `ra-g8-postcontact-v1` |
+| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, or `ra-g8-postcontact-reinforce8-v1` |
 
-Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. Only `ra-g8-postcontact-v1` uses the `postcontact` head.
+Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. Both post-contact architectures use the same `postcontact` head and graph interface.
 
 | Head | Input (width) | Output (width) | Logit order |
 | --- | --- | --- | --- |
@@ -25,6 +25,12 @@ Use the following input and output names. Each tensor is float32 with a fixed sh
 Provide `macro_embedding` with width 64 as another output of `macro_obs`. The controller prepends that embedding to the local feature vectors for tactics, factory, terrain, and fog. Each output must structurally depend on its own head's input only. The graph receives the complete `*_obs` vector for each head, so the controller does the embedding handoff between calls. An optional `<head>_value` output has shape `[1, 1]` and may carry a critic prediction. Play uses the logits and picks the first maximal legal action.
 
 Use the source feature builders as the reference for encodings, normalization, and feature order. The macro head follows [`features`](../model_arena/policy/macro.py), tactics and factory follow [`tactical_options` and `factory_option`](../model_arena/policy/tactics.py), terrain follows [`Fortification.orders`](../model_arena/policy/fortification.py), fog follows [`FrontierMemory.options`](../model_arena/policy/frontier.py), and post-contact follows [`PostContact.decide`](../model_arena/policy/postcontact.py).
+
+## Reinforcement profile
+
+The ONNX-only `ra-g8-postcontact-reinforce8-v1` architecture runs the stock post-contact controller, then applies the [fixed reinforcement rule](../model_arena/policy/reinforcement.py). The first visible non-air enemy actor enables the rule for that side until the match ends. With fewer than eight armed ground units and at least 100 credits in cash plus resources, the controller can append one rifle infantry (`e1`) production order. The packet must have fewer than 64 orders. The rule selects the lowest actor ID among idle Infantry queues that can build `e1` and whose actor has no outgoing order. Any existing `e1` production order on an otherwise eligible Infantry queue suppresses the addition.
+
+The profile is selected by the architecture metadata and requires a runner that recognizes that identifier. Older arena versions reject it as unsupported.
 
 ## Supported graphs
 

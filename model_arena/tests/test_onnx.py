@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from model_arena.weights import ModelFormatError, load_model
+from model_arena.weights import REINFORCEMENT_ARCHITECTURE, ModelFormatError, load_model
 
 
 HAS_ONNX = all(importlib.util.find_spec(name) for name in ("onnx", "onnxruntime"))
@@ -100,6 +100,22 @@ class OnnxTest(unittest.TestCase):
         model.graph.output.append(helper.make_tensor_value_info("macro_value", TensorProto.FLOAT, [1, 1]))
         loaded = self.load(model)
         self.assertEqual(loaded.value("macro", [2.] * width), 34.)
+
+    def test_reinforcement_profile_uses_stock_postcontact_ports(self):
+        proto = fixture((5, 19, 2), "ra-g8-postcontact-v1")
+        stock = self.load(proto)
+        helper.set_model_props(proto, {
+            "openra.architecture": REINFORCEMENT_ARCHITECTURE, "openra.format_version": "1",
+        })
+        loaded = self.load(proto)
+        self.assertEqual(loaded.architecture, REINFORCEMENT_ARCHITECTURE)
+        self.assertEqual(loaded.logits("postcontact", [3.] * 12), stock.logits("postcontact", [3.] * 12))
+
+        proto = fixture()
+        helper.set_model_props(proto, {
+            "openra.architecture": REINFORCEMENT_ARCHITECTURE, "openra.format_version": "1",
+        })
+        self.assert_rejected(proto, "output ports")
 
     def test_rejects_unbounded_file_and_graph(self):
         with self.path.open("wb") as file:

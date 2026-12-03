@@ -24,6 +24,7 @@ MAX_MODEL_BYTES = 256 * 1024
 MODEL_FORMAT = "openra-ra-policy"
 G8_ARCHITECTURE = "ra-g8-v1"
 POSTCONTACT_ARCHITECTURE = "ra-g8-postcontact-v1"
+REINFORCEMENT_ARCHITECTURE = "ra-g8-postcontact-reinforce8-v1"
 
 _G8_SIZES = {
     "macro": (31, 64, 64, 10),

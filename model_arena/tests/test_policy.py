@@ -1,7 +1,10 @@
 import unittest
+from unittest.mock import Mock
 
 from model_arena.policy import make_controller
+from model_arena.policy.reinforcement import Reinforcement
 from model_arena.policy.schedule import MAX_ORDERS, OrderSchedule
+from model_arena.weights import REINFORCEMENT_ARCHITECTURE
 
 
 class TestModel:
@@ -155,6 +158,51 @@ class ArenaPolicyTests(unittest.TestCase):
         self.assertEqual(set(targets), set(range(MAX_ORDERS)))
         sent = schedule.apply(17, own, baseline, {}, targets, {}, None)
         self.assertEqual(sent[:3], baseline[MAX_ORDERS:])
+
+    def test_reinforcement_is_opt_in_and_latches_visible_ground_contact_per_game(self):
+        model = TestModel(REINFORCEMENT_ARCHITECTURE)
+        model.scores["macro"][6] = 11
+        controller = make_controller(model, "Multi0", 42)
+        barracks = queue(1, "Infantry", buildable=["e1"])
+        air = actor(2, "heli", 5, 10, own=False)
+        ground = actor(3, "harv", 20, 10, own=False)
+        busy = queue(1, "Infantry", buildable=["e1"], current="e1")
+        self.assertEqual(controller.orders(frame(1, [air], barracks)), [])
+        self.assertEqual(controller.orders(frame(17, [ground], busy)), [])
+        hidden = frame(33, [], barracks)
+        order = dict(actor=1, action="produce", item="e1", queue="Infantry")
+        self.assertEqual(controller.orders(hidden), [order])
+        self.assertEqual(make_controller(model, "Multi0", 42).orders(hidden), [])
+        stock = TestModel("ra-g8-postcontact-v1")
+        stock.scores["macro"][6] = 11
+        legacy = make_controller(stock, "Multi0", 42)
+        self.assertEqual(legacy.orders(frame(17, [ground], barracks)), [])
+
+    def test_reinforcement_respects_final_dispatch_and_army_limit(self):
+        inner = Mock()
+        controller = Reinforcement(inner)
+        enemy = actor(1, "fact", 20, 10, own=False)
+        queues = [queue(uid, "Infantry", buildable=["e1"]) for uid in (5, 4, 3)]
+        ground = [
+            actor(uid, "e1", 5, 10, ("move", "attack"), armed=True)
+            for uid in range(10, 18)
+        ]
+        attack = dict(actor=3, action="attack", target=1)
+        added = dict(actor=4, action="produce", item="e1", queue="Infantry")
+        observed = frame(1, [enemy, *ground[:-1]], *queues)
+        observed["economy"].update(cash=50, resources=50)
+        inner.orders.return_value = [attack]
+        self.assertEqual(controller.orders(observed), [attack, added])
+        observed["economy"]["cash"] = 49
+        self.assertEqual(controller.orders(observed), [attack])
+        observed = frame(17, [*ground], *queues)
+        self.assertEqual(controller.orders(observed), [attack])
+        observed["actors"].pop()
+        for stock in ([added], [dict(actor=i, action="stop") for i in range(MAX_ORDERS)],
+                      [dict(actor=i, action="stop") for i in (3, 4, 5)]):
+            with self.subTest(stock=stock):
+                inner.orders.return_value = stock
+                self.assertEqual(controller.orders(observed), stock)
 
 
 if __name__ == "__main__":
