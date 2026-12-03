@@ -12,6 +12,7 @@ MAPS = {
     "economy-league-basin-fog": "7238c1bc2798c2d5a1b29acd647637b5d7e7a131",
     "economy-league-ridge-fog": "eec14e40a7ae38c9b8f9752213257f6c0a57c319",
     "economy-league-fork-fog": "f20376e9540257a03795d6496191ec0b1bfa29da",
+    "economy-league-two-routes-fog": "79b1a55ba46bad11ab99a988ec524d44e69ff118",
 }
 DEFAULT_MAP = next(iter(MAPS))
 ROOT = Path(__file__).resolve().parents[1]
