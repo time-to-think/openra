@@ -9,9 +9,9 @@ Export a model with ONNX IR version 8 and opset 17 in the default domain. Set th
 | Key | Value |
 | --- | --- |
 | `openra.format_version` | `1` |
-| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, or `ra-g8-postcontact-floor-ppo-v1` |
+| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, `ra-g8-postcontact-floor-ppo-v1`, or `ra-g8-postcontact-floor-ppo-endgame-v2` |
 
-Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. The post-contact profiles share the `postcontact` head. Only the floor PPO profile adds the floor head.
+Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. The post-contact profiles share the `postcontact` head. The floor PPO profiles add the floor head.
 
 | Head | Input (width) | Output (width) | Logit order |
 | --- | --- | --- | --- |
@@ -39,6 +39,12 @@ The ONNX-only `ra-g8-postcontact-floor-ppo-v1` profile runs the stock post-conta
 The controller latches the first maximum of `floor_logits` (width 3), ordered as targets 8, 4, and stock dispatch. For targets 8 and 4, the dispatch rule above uses the chosen target as its armed ground unit threshold. The stock choice and games without visible ground contact use stock dispatch.
 
 The graph must implement the floor head as one `Gemm` with `transB=1`, input `floor_obs`, inline float32 weights of shape [3, 4], and inline float32 bias of shape [3]. The floor head parameters and output are exclusive to the floor head. The profile has no floor value port.
+
+## Endgame search profile
+
+Selecting `ra-g8-postcontact-floor-ppo-endgame-v2` applies [endgame search](../model_arena/policy/endgame.py) to the same floor PPO graph. A copy of a floor PPO model can opt in by changing only its `openra.architecture` metadata value. The existing architecture retains its behavior.
+
+At or after tick 4800, with at least four armed ground units, one available scout checks last-known enemy structures and enemy-side terrain that is overdue for another look. Eight armed units allow a second separated scout. Both use locally observed passable terrain and stay under the original controller while near an armed enemy or assigned an attack. At or after tick 6000, up to two nearby idle units can attack a visible unarmed structure or construction vehicle if its health has held steady for 144 ticks and the baseline army has no attack assigned to it. The controller retains production and harvesting orders and uses the normal match tick limit, victory rules, and fog-limited observations.
 
 ## Supported graphs
 

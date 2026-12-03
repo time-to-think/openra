@@ -8,7 +8,7 @@ from onnx import ModelProto, TensorProto
 
 from .onnx_ops import fields, gemm_attributes, operation
 from .weights import (
-    _ARCHITECTURES, FLOOR_ARCHITECTURE, POSTCONTACT_ARCHITECTURE,
+    _ARCHITECTURES, ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, POSTCONTACT_ARCHITECTURE,
     REINFORCEMENT_ARCHITECTURE, ModelFormatError,
 )
 
@@ -17,10 +17,12 @@ MAX_MODEL_BYTES = 4 * 1024 * 1024
 MAX_NODES = 128
 MAX_WIDTH = 512
 MAX_WORK = 2_000_000
+_FLOOR_HEADS = {**_ARCHITECTURES[POSTCONTACT_ARCHITECTURE], "floor": (4, 3)}
 _ONNX_ARCHITECTURES = {
     **_ARCHITECTURES,
     REINFORCEMENT_ARCHITECTURE: _ARCHITECTURES[POSTCONTACT_ARCHITECTURE],
-    FLOOR_ARCHITECTURE: {**_ARCHITECTURES[POSTCONTACT_ARCHITECTURE], "floor": (4, 3)},
+    FLOOR_ARCHITECTURE: _FLOOR_HEADS,
+    ENDGAME_ARCHITECTURE: _FLOOR_HEADS,
 }
 
 
@@ -174,6 +176,6 @@ def validate(raw):
             raise ModelFormatError(f"incorrect ONNX output shape for {port.name!r}")
         if sources != {f"{port.name.rsplit('_', 1)[0]}_obs"}:
             raise ModelFormatError(f"ONNX output {port.name!r} must depend on its own observation")
-    if architecture == FLOOR_ARCHITECTURE:
+    if architecture in (FLOOR_ARCHITECTURE, ENDGAME_ARCHITECTURE):
         validate_floor(graph)
     return model.SerializeToString(), architecture, inputs, outputs
