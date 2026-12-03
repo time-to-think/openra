@@ -2,7 +2,7 @@
 
 import unittest
 
-from model_arena.policy.endgame import EndgameSearch, START_TICK, STALL_TICKS
+from model_arena.policy.endgame import EndgameSearch, PURSUIT_TICK, START_TICK, STALL_TICKS
 from model_arena.policy.orders import terrain_view
 from model_arena.policy.schedule import MAX_ORDERS
 
@@ -31,19 +31,19 @@ class EndgameTest(unittest.TestCase):
         observed = frame(START_TICK, self.army)
         orders = self.search.orders(observed, self.baseline)
         moves = [order for order in orders if order["action"] == "move"]
-        self.assertEqual(len(moves), 2)
+        self.assertEqual(len(moves), 1)
         for order in moves:
             view = terrain_view(self.army[order["actor"] - 1])
             self.assertEqual(view[(order["x"], order["y"])], 3)
         self.assertIn(self.baseline[-1], orders)
         self.assertIn(self.baseline[-2], orders)
         self.assertEqual(self.search.orders(observed, self.baseline), [
-            self.baseline[-1], *self.baseline[2:-1],
+            self.baseline[-1], *self.baseline[1:-1],
         ])
 
     def test_known_structure_is_attacked_while_visible_and_forgotten_if_verified_empty(self):
         structure = dict(id=20, type="weap", cellX=13, cellY=13, weapons=[], own=False, hp=1)
-        tick = START_TICK
+        tick = PURSUIT_TICK
         orders = self.search.orders(frame(tick, self.army, [structure]), self.baseline)
         self.assertEqual(self.search.mode, "pursue")
         self.assertEqual({order["target"] for order in orders if order["action"] == "attack"}, {20})

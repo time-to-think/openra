@@ -6,13 +6,15 @@ from .orders import PASSABLE, cell, gap, terrain_view
 from .reinforcement import armed_ground
 from .schedule import FIELD_ACTIONS, MAX_ORDERS
 
-START_TICK = 4200
+START_TICK = 4800
+PURSUIT_TICK = 6000
 QUIET_TICKS = 144
 STALL_TICKS = 144
 GOAL_TICKS = 480
 RESCAN_TICKS = 600
 RETRY_TICKS = 960
 STRIDE = 5
+THREAT_RADIUS = 7
 STATIC = (*STATIC_OBJECTIVES, "afld", "apwr", "atek", "bio", "facf", "gun",
           "hpad", "iron", "kenn", "mslo", "pbox", "silo", "spen", "stek", "tent", "syrd")
 
@@ -44,26 +46,43 @@ class EndgameSearch:
         army = [actor for actor in own if armed_ground(actor)]
         tick = frame["tick"]
         self.observe(tick, own, enemy)
-        threats = sum(bool(actor["weapons"]) and actor["type"] not in STATIC for actor in enemy)
-        if len(army) < 2 or threats >= 3 or threats * 2 > len(army):
-            self.mode = self.quiet_since = None
-            self.routes.clear()
-            self.targets.clear()
-            self.last_orders = baseline
-            return baseline
-        if self.quiet_since is None:
+        armed_enemy = [actor for actor in enemy if actor["weapons"]]
+        safe = [unit for unit in army if all(
+            gap(cell(unit), cell(threat)) > THREAT_RADIUS for threat in armed_enemy
+        )]
+        if len(safe) != len(army) or any(actor["type"] not in STATIC for actor in armed_enemy):
+            self.quiet_since = None
+        elif self.quiet_since is None:
             self.quiet_since = tick
-        if tick < START_TICK or tick - self.quiet_since < QUIET_TICKS:
-            self.last_orders = baseline
-            return baseline
 
-        self.mode = "pursue" if enemy else "search"
         reserved = [order for order in baseline if order["action"] not in FIELD_ACTIONS]
         capacity = MAX_ORDERS - len(reserved)
         rejected = {self.last_orders[index]["actor"] for entry in frame.get("rejectedOrders", ())
                     if 0 <= (index := entry["index"]) < len(self.last_orders)}
-        orders = (self.pursue(frame, army, enemy, rejected)[:capacity] if enemy
-                  else self.explore(frame, army, capacity, rejected))
+        targets = [actor for actor in enemy if not actor["weapons"]]
+        if (len(army) >= 2 and targets and tick >= PURSUIT_TICK
+                and self.quiet_since is not None and tick - self.quiet_since >= QUIET_TICKS):
+            self.mode = "pursue"
+            orders = self.pursue(frame, army, targets, rejected)[:capacity]
+            controlled = {actor["id"] for actor in army}
+        elif tick >= START_TICK and len(army) >= 4 and capacity:
+            attacking = {order["actor"] for order in baseline if order["action"] == "attack"}
+            scouts = [unit for unit in safe if unit["id"] not in attacking and unit.get("terrain")
+                      and (unit["idle"] or unit["id"] in self.scouts)]
+            orders = self.explore(frame, scouts, rejected)
+            controlled = self.scouts
+            self.mode = "search" if controlled else None
+        else:
+            orders = []
+            controlled = set()
+            self.mode = None
+            self.routes.clear()
+            self.scouts.clear()
+            self.targets.clear()
+
+        if not controlled:
+            self.last_orders = baseline
+            return baseline
         self.issued = tuple(orders)
         for order in orders:
             if order["action"] == "attack":
@@ -71,7 +90,6 @@ class EndgameSearch:
                 self.targets[order["actor"]] = (order["target"], tick)
             else:
                 self.waypoints += 1
-        controlled = {actor["id"] for actor in army} if enemy else self.scouts
         kept = [order for order in baseline if order["action"] in FIELD_ACTIONS
                 and order["actor"] not in controlled]
         self.last_orders = (reserved + orders + kept)[:MAX_ORDERS]
@@ -98,6 +116,7 @@ class EndgameSearch:
 
     def pursue(self, frame, army, enemy, rejected):
         self.routes.clear()
+        self.scouts.clear()
         tick = frame["tick"]
         orders = []
         for unit in army:
@@ -105,7 +124,7 @@ class EndgameSearch:
             if uid in rejected:
                 self.targets.pop(uid, None)
             target = min(enemy, key=lambda actor: (
-                not actor["weapons"], gap(cell(unit), cell(actor)),
+                actor["type"] not in STATIC and actor["type"] != "mcv", gap(cell(unit), cell(actor)),
                 actor["hp"], actor["cellY"], side_x(frame, actor["cellX"]), actor["id"],
             ))
             previous, sent = self.targets.get(uid, (None, 0))
@@ -113,24 +132,29 @@ class EndgameSearch:
                 orders.append(dict(actor=uid, action="attack", target=target["id"]))
         return orders
 
-    def explore(self, frame, army, capacity, rejected):
+    def explore(self, frame, army, rejected):
         self.targets.clear()
-        alive = {unit["id"]: unit for unit in army}
-        self.scouts.intersection_update(alive)
-        count = 2 if len(army) >= 3 else 1
-        selected = sorted(army, key=lambda unit: (
-            unit["id"] not in self.scouts, -(unit.get("speed") or 0), unit["id"],
-        ))[:count]
-        self.scouts = {unit["id"] for unit in selected}
-        self.routes = {uid: route for uid, route in self.routes.items() if uid in self.scouts}
-        orders = []
-        for unit in selected[:capacity]:
-            waypoint = self.waypoint(frame, unit, unit["id"] in rejected)
-            if waypoint is not None:
-                orders.append(dict(actor=unit["id"], action="move", x=waypoint[0], y=waypoint[1]))
-        return orders
+        bounds = frame["map"]
+        home_x, home_y = self.home or ((bounds["left"] if frame["slot"] == "Multi0"
+                                      else bounds["right"] - 1), (bounds["top"] + bounds["bottom"]) // 2)
+        enemy_base = bounds["left"] + bounds["right"] - 1 - home_x, home_y
+        unit = min(army, key=lambda actor: (
+            actor["id"] not in self.scouts, gap(cell(actor), enemy_base),
+            -(actor.get("speed") or 0), actor["id"],
+        ), default=None)
+        if unit is None:
+            self.scouts.clear()
+            self.routes.clear()
+            return []
+        uid = unit["id"]
+        self.scouts = {uid}
+        self.routes = {key: route for key, route in self.routes.items() if key == uid}
+        waypoint = self.waypoint(frame, unit, uid in rejected, enemy_base)
+        if waypoint is None:
+            return []
+        return [dict(actor=uid, action="move", x=waypoint[0], y=waypoint[1])]
 
-    def waypoint(self, frame, unit, rejected):
+    def waypoint(self, frame, unit, rejected, enemy_base):
         tick, uid, position = frame["tick"], unit["id"], cell(unit)
         route = self.routes.pop(uid, None)
         if route is not None:
@@ -146,7 +170,6 @@ class EndgameSearch:
             goal = None
         bounds = frame["map"]
         left, top, right, bottom = (bounds[key] for key in ("left", "top", "right", "bottom"))
-        current_goals = [route[0] for route in self.routes.values()]
         contacts = tuple(self.static.values())
         grid = ((x, y) for x in range(left + 2, right, STRIDE)
                 for y in range(top + 2, bottom, STRIDE))
@@ -166,13 +189,13 @@ class EndgameSearch:
                       for dx, dy in ((0, 0), (2, 0), (-2, 0), (0, 2), (0, -2))
                       if left <= x + dx < right and top <= y + dy < bottom)
             recalled = min((gap(point, contact) for contact in contacts), default=8)
-            home_side = self.home is not None and (x * 2 < left + right) == (self.home[0] * 2 < left + right)
+            enemy_half = (x * 2 < left + right) == (enemy_base[0] * 2 < left + right)
             return (age // 20 + 10 * max(0, 8 - recalled) - 2 * gap(point, position)
-                    - 32 * home_side - 12 * sum(gap(point, goal) < STRIDE for goal in current_goals),
+                    + (32 + max(0, 18 - gap(point, enemy_base)) if enemy_half else 0),
                     -y, -side_x(frame, x))
 
         candidates = (point for point in grid
-                      if point != position and point not in current_goals
+                      if point != position
                       and self.terrain.get((unit["type"], point)) != 2
                       and tick - self.attempted.get(point, -RETRY_TICKS) >= RETRY_TICKS)
         if goal is None:

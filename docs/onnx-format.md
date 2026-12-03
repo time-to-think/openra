@@ -44,7 +44,7 @@ The graph must implement the floor head as one `Gemm` with `transB=1`, input `fl
 
 Selecting `ra-g8-postcontact-floor-ppo-endgame-v1` applies [endgame search](../model_arena/policy/endgame.py) to the same floor PPO graph. A copy of a floor PPO model can opt in by changing only its `openra.architecture` metadata value. The existing architecture retains its behavior.
 
-Search requires at least two armed ground units, begins at or after tick 4200, and checks that the visible mobile threat stays small for 144 ticks. With no visible ground targets, one or two scouts check last-known enemy structures and cells that are overdue for another look. They issue moves through locally observed passable terrain. When survivors are visible, the army pursues them with native attack orders. The controller retains production and harvesting orders. It reads the same fog-limited observations as the other profiles and uses the normal match tick limit and victory rules.
+At or after tick 4800, with at least four armed ground units, one available scout checks last-known enemy structures and enemy-side terrain that is overdue for another look. Its moves use locally observed passable terrain. The scout stays under the original controller while near an armed enemy or when assigned a baseline attack. At or after tick 6000, with at least two armed ground units and 144 ticks clear of nearby armed enemies and visible mobile threats, the army can pursue visible unarmed survivors, prioritizing structures and construction vehicles. The controller retains production and harvesting orders. It uses the normal match tick limit and victory rules and sees only the player's fog-limited observations.
 
 ## Supported graphs
 
