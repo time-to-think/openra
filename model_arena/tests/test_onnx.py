@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from model_arena.weights import (
     ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, MECHANIZED_ARCHITECTURE, MIXED_ARCHITECTURE,
-    POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
+    POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE, VEHICLE_FLOOR_ARCHITECTURE,
     ModelFormatError, load_model,
 )
 
@@ -174,6 +174,7 @@ class OnnxTest(unittest.TestCase):
         self.assertFalse(make_controller(stock, "Multi1", 0).mixed_infantry)
         for architecture, requires_support in (
             (MIXED_ARCHITECTURE, False), (MECHANIZED_ARCHITECTURE, True),
+            (VEHICLE_FLOOR_ARCHITECTURE, False),
         ):
             with self.subTest(architecture=architecture):
                 proto = floor_fixture()
@@ -184,6 +185,7 @@ class OnnxTest(unittest.TestCase):
                 controller = make_controller(loaded, "Multi1", 0)
                 self.assertTrue(controller.mixed_infantry)
                 self.assertEqual(controller.require_vehicle_support, requires_support)
+                self.assertEqual(controller.vehicle_floor is not None, architecture == VEHICLE_FLOOR_ARCHITECTURE)
                 features = [4., 1., 1., 0.]
                 self.assertEqual(loaded.logits("floor", features), stock.logits("floor", features))
                 proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))

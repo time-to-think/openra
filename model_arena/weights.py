@@ -27,6 +27,7 @@ POSTCONTACT_ARCHITECTURE = "ra-g8-postcontact-v1"
 REINFORCEMENT_ARCHITECTURE = "ra-g8-postcontact-reinforce8-v1"
 FLOOR_ARCHITECTURE = "ra-g8-postcontact-floor-ppo-v1"
 MECHANIZED_ARCHITECTURE = "ra-g8-postcontact-floor-ppo-mechanized-v1"
+VEHICLE_FLOOR_ARCHITECTURE = "ra-g8-postcontact-floor-ppo-vehicle-floor-v1"
 MIXED_ARCHITECTURE = "ra-g8-postcontact-floor-ppo-mixed-v1"
 ENDGAME_ARCHITECTURE = "ra-g8-postcontact-floor-ppo-endgame-v2"
 

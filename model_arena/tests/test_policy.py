@@ -5,6 +5,7 @@ from model_arena.policy import make_controller
 from model_arena.policy.floor import ReinforcementFloor
 from model_arena.policy.reinforcement import Reinforcement
 from model_arena.policy.schedule import MAX_ORDERS, OrderSchedule
+from model_arena.policy.vehicle_floor import VehicleFloor
 from model_arena.weights import REINFORCEMENT_ARCHITECTURE
 
 
@@ -254,6 +255,51 @@ class ArenaPolicyTests(unittest.TestCase):
                     observed["economy"].update(cash=0, resources=0)
                 expected = [dict(actor=3, action="produce", item=item, queue="Infantry")] if item else []
                 self.assertEqual(controller.orders(observed), expected)
+
+    def test_vehicle_floor_preserves_primary_orders_and_uses_the_first_eligible_queue(self):
+        inner, model = Mock(), Mock()
+        model.logits.return_value = [1., 0., 0.]
+        primary = dict(actor=2, action="produce", queue="Building", item="powr")
+        inner.orders.return_value = [primary]
+        controller = ReinforcementFloor(inner, model, mixed_infantry=True, vehicle_floor=VehicleFloor())
+        enemy = actor(1, "3tnk", 20, 10, own=False, armed=True)
+        factory = actor(2, "weap", 5, 10)
+        infantry = queue(3, "Infantry", buildable=["e1"])
+        queues = [
+            queue(9, "Vehicle", buildable=["ftrk"]),
+            queue(2, "Vehicle", buildable=["ftrk"]),
+            queue(6, "Vehicle", buildable=["ftrk"]),
+            queue(4, "Vehicle", buildable=["ftrk"], current="ftrk"),
+            queue(5, "Vehicle", buildable=["3tnk"]),
+        ]
+        observed = frame(1, [enemy, factory], infantry, *queues)
+        observed["economy"].update(cash=599, resources=1)
+        self.assertEqual(controller.orders(observed), [
+            primary, dict(actor=6, action="produce", queue="Vehicle", item="ftrk"),
+        ])
+        observed["economy"]["resources"] = 0
+        self.assertEqual(controller.orders(observed), [primary])
+        claimed = frame(17, [factory], infantry, queues[1])
+        self.assertEqual(controller.orders(claimed), [primary])
+        self.assertEqual(controller.orders(frame(33, [factory], queues[0])), [primary])
+        self.assertEqual(inner.orders.return_value, [primary])
+
+    def test_vehicle_floor_remembers_peak_even_before_supplement_or_factory(self):
+        inner, model = Mock(), Mock()
+        inner.orders.return_value = []
+        model.logits.return_value = [1., 0., 0.]
+        controller = ReinforcementFloor(inner, model, mixed_infantry=True, vehicle_floor=VehicleFloor())
+        enemy = [actor(uid, "3tnk", 20, 10, own=False, armed=True) for uid in (1, 2)]
+        factory = actor(3, "weap", 5, 10)
+        trucks = [actor(uid, "ftrk", 7, 10, ("move", "attack"), armed=True) for uid in range(6, 10)]
+        rifles = [actor(uid, "e1", 5, 10) for uid in range(10, 14)]
+        infantry = queue(4, "Infantry", buildable=["e1", "e2"])
+        vehicle = queue(5, "Vehicle", buildable=["ftrk"])
+        self.assertEqual(controller.orders(frame(1, enemy)), [])
+        self.assertEqual(controller.orders(frame(17, [factory, *trucks[:3], *rifles], infantry, vehicle)),
+                         [dict(actor=5, action="produce", queue="Vehicle", item="ftrk")])
+        self.assertEqual(controller.orders(frame(33, [factory, *trucks, *rifles], infantry, vehicle)),
+                         [dict(actor=4, action="produce", queue="Infantry", item="e2")])
 
     def test_reinforcement_respects_final_dispatch_and_army_limit(self):
         inner = Mock()

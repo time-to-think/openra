@@ -21,15 +21,18 @@ def floor_features(frame, count):
 
 
 class ReinforcementFloor:
-    def __init__(self, inner, model, *, mixed_infantry=False, require_vehicle_support=False):
+    def __init__(self, inner, model, *, mixed_infantry=False, require_vehicle_support=False, vehicle_floor=None):
         self.inner, self.model = inner, model
         self.target = None
         self.mixed_infantry = mixed_infantry
         self.require_vehicle_support = require_vehicle_support
         self.objective_seen = False
+        self.vehicle_floor = vehicle_floor
 
     def orders(self, frame):
         own, visible = teams(frame)
+        if self.vehicle_floor is not None:
+            self.vehicle_floor.observe(visible)
         if self.require_vehicle_support and not self.objective_seen:
             self.objective_seen = any(actor["type"] in REQUIRED_BUILDINGS for actor in visible)
         count = sum(bool(armed_ground(actor)) for actor in own)
@@ -40,7 +43,13 @@ class ReinforcementFloor:
         if not self.target:
             return orders
         reinforced = append_reinforcement(frame, orders, count, self.target)
-        if self.mixed_infantry and len(reinforced) > len(orders) and wallet(frame) >= 150:
+        if len(reinforced) == len(orders):
+            return reinforced
+        if self.vehicle_floor is not None:
+            redirected = self.vehicle_floor.redirect(frame, own, orders)
+            if redirected is not None:
+                return redirected
+        if self.mixed_infantry and wallet(frame) >= 150:
             if self.require_vehicle_support and not (self.objective_seen and any(
                 actor["type"] in SUPPORT_VEHICLES and armed_ground(actor) for actor in own
             )):

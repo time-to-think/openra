@@ -9,7 +9,7 @@ Export a model with ONNX IR version 8 and opset 17 in the default domain. Set th
 | Key | Value |
 | --- | --- |
 | `openra.format_version` | `1` |
-| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, `ra-g8-postcontact-floor-ppo-v1`, `ra-g8-postcontact-floor-ppo-endgame-v2`, `ra-g8-postcontact-floor-ppo-mixed-v1`, or `ra-g8-postcontact-floor-ppo-mechanized-v1` |
+| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, `ra-g8-postcontact-floor-ppo-v1`, `ra-g8-postcontact-floor-ppo-endgame-v2`, `ra-g8-postcontact-floor-ppo-mixed-v1`, `ra-g8-postcontact-floor-ppo-mechanized-v1`, or `ra-g8-postcontact-floor-ppo-vehicle-floor-v1` |
 
 Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. The post-contact profiles share the `postcontact` head. The floor PPO profiles add the floor head.
 
@@ -53,6 +53,10 @@ Selecting `ra-g8-postcontact-floor-ppo-mixed-v1` uses the same floor PPO graph a
 ## Experimental mechanized infantry profile
 
 Selecting `ra-g8-postcontact-floor-ppo-mechanized-v1` uses the same graph and the mixed infantry rules above with two additional conditions. The side must have seen a visible enemy construction yard, barracks, war factory, refinery, power plant, advanced power plant, service depot, or radar dome at least once. Each substitution also requires an armed Mobile Flak or tank that the side owns and that can move and attack. The sighting persists for that match even after the building leaves visibility.
+
+## Experimental vehicle floor profile
+
+Selecting `ra-g8-postcontact-floor-ppo-vehicle-floor-v1` uses the same floor PPO graph. The controller remembers the largest number of armed enemy armored vehicles visible together during the match. Its target is that count plus two. Once the side owns a war factory and has a Vehicle queue, a supplemental reinforcement goes toward Mobile Flak while the side has fewer armed, mobile Mobile Flak units than the target. The controller needs at least 600 credits and an idle Vehicle queue that offers Mobile Flak. It chooses the lowest eligible actor ID among those without a primary order. If none qualifies, it withholds the supplement. Without an operational factory or once the target is met, the mixed infantry rules apply. Primary orders retain their original priority.
 
 ## Supported graphs
 
