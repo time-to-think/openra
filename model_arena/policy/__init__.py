@@ -5,11 +5,13 @@ at 7e43ca9e62405efac55f7773cb4529bc5e02d94f.
 """
 
 from ..weights import (
-    ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, G8_ARCHITECTURE, MECHANIZED_ARCHITECTURE,
+    ENDGAME_ARCHITECTURE, EXIT_ORE_SCOUT_ARCHITECTURE, FLOOR_ARCHITECTURE, G8_ARCHITECTURE,
+    MECHANIZED_ARCHITECTURE,
     MIXED_ARCHITECTURE, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
     VEHICLE_FLOOR_ARCHITECTURE,
 )
 from .endgame import EndgameSearch
+from .exit_ore_scout import ExitOreScout
 from .floor import ReinforcementFloor
 from .fortification import FORTIFY_ACTIONS, Fortification
 from .frontier import FrontierMemory
@@ -145,6 +147,10 @@ def make_controller(model, slot, seed):
             require_vehicle_support=model.architecture == MECHANIZED_ARCHITECTURE,
             vehicle_floor=VehicleFloor() if model.architecture == VEHICLE_FLOOR_ARCHITECTURE else None,
         )
+    if model.architecture == EXIT_ORE_SCOUT_ARCHITECTURE:
+        arena = ArenaController(model, slot, PostContact(model))
+        floor = ReinforcementFloor(arena, model, mixed_infantry=True, vehicle_floor=VehicleFloor())
+        return ExitOreScout(floor, arena)
     if model.architecture == ENDGAME_ARCHITECTURE:
         arena = ArenaController(model, slot, PostContact(model))
         return EndgameSearch(ReinforcementFloor(arena, model), on_control=arena.release_field_control)

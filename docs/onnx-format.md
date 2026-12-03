@@ -9,7 +9,7 @@ Export a model with ONNX IR version 8 and opset 17 in the default domain. Set th
 | Key | Value |
 | --- | --- |
 | `openra.format_version` | `1` |
-| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, `ra-g8-postcontact-floor-ppo-v1`, `ra-g8-postcontact-floor-ppo-endgame-v2`, `ra-g8-postcontact-floor-ppo-mixed-v1`, `ra-g8-postcontact-floor-ppo-mechanized-v1`, or `ra-g8-postcontact-floor-ppo-vehicle-floor-v1` |
+| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, `ra-g8-postcontact-floor-ppo-v1`, `ra-g8-postcontact-floor-ppo-endgame-v2`, `ra-g8-postcontact-floor-ppo-mixed-v1`, `ra-g8-postcontact-floor-ppo-mechanized-v1`, `ra-g8-postcontact-floor-ppo-vehicle-floor-v1`, or `ra-g8-postcontact-floor-ppo-exit-ore-scout-v1` |
 
 Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. The post-contact profiles share the `postcontact` head. The floor PPO profiles add the floor head.
 
@@ -57,6 +57,10 @@ Selecting `ra-g8-postcontact-floor-ppo-mechanized-v1` uses the same graph and th
 ## Experimental vehicle floor profile
 
 Selecting `ra-g8-postcontact-floor-ppo-vehicle-floor-v1` uses the same floor PPO graph. The controller remembers the largest number of armed enemy armored vehicles visible together during the match. Its target is that count plus two. Once the side owns a war factory and has a Vehicle queue, a supplemental reinforcement goes toward Mobile Flak while the side has fewer armed, mobile Mobile Flak units than the target. The controller needs at least 600 credits and an idle Vehicle queue that offers Mobile Flak. It chooses the lowest eligible actor ID among those without a primary order. If none qualifies, it withholds the supplement. Without an operational factory or once the target is met, the mixed infantry rules apply. Primary orders retain their original priority.
+
+## Experimental exit clearing and ore scouting profile
+
+Selecting `ra-g8-postcontact-floor-ppo-exit-ore-scout-v1` uses the vehicle floor profile as its base. When a completed vehicle has waited 96 ticks and a movable harvester blocks an observed factory exit, the controller can send the harvester to a nearby reachable cell. After 512 ticks with no visible harvestable ore, it can send one available armed ground unit toward locally observed frontier terrain. It retains active attacks on visible targets and avoids nearby armed enemies. If the scout exposes ore, it can direct an idle or stationary harvester there unless it already has an order or occupies a factory exit.
 
 ## Supported graphs
 

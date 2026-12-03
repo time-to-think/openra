@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from model_arena.weights import (
-    ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, MECHANIZED_ARCHITECTURE, MIXED_ARCHITECTURE,
+    ENDGAME_ARCHITECTURE, EXIT_ORE_SCOUT_ARCHITECTURE, FLOOR_ARCHITECTURE, MECHANIZED_ARCHITECTURE, MIXED_ARCHITECTURE,
     POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE, VEHICLE_FLOOR_ARCHITECTURE,
     ModelFormatError, load_model,
 )
@@ -190,6 +190,21 @@ class OnnxTest(unittest.TestCase):
                 self.assertEqual(loaded.logits("floor", features), stock.logits("floor", features))
                 proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))
                 self.assert_rejected(proto, "one affine operator")
+
+    def test_exit_ore_scout_uses_the_same_affine_floor_contract(self):
+        from model_arena.policy import make_controller
+        from model_arena.policy.exit_ore_scout import ExitOreScout
+
+        proto = floor_fixture()
+        helper.set_model_props(proto, {
+            "openra.architecture": EXIT_ORE_SCOUT_ARCHITECTURE, "openra.format_version": "1",
+        })
+        loaded = self.load(proto)
+        controller = make_controller(loaded, "Multi2", 0)
+        self.assertIsInstance(controller, ExitOreScout)
+        self.assertIsNotNone(controller.inner.vehicle_floor)
+        proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))
+        self.assert_rejected(proto, "one affine operator")
 
     def test_rejects_unbounded_file_and_graph(self):
         with self.path.open("wb") as file:
