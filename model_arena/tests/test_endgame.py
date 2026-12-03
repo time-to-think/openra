@@ -2,7 +2,7 @@
 
 import unittest
 
-from model_arena.policy.endgame import EndgameSearch, PURSUIT_TICK, START_TICK, STALL_TICKS
+from model_arena.policy.endgame import EndgameSearch, NEGLECT_TICKS, PURSUIT_TICK, START_TICK, STALL_TICKS
 from model_arena.policy.orders import terrain_view
 from model_arena.policy.schedule import MAX_ORDERS
 
@@ -43,7 +43,8 @@ class EndgameTest(unittest.TestCase):
 
     def test_known_structure_is_attacked_while_visible_and_forgotten_if_verified_empty(self):
         structure = dict(id=20, type="weap", cellX=13, cellY=13, weapons=[], own=False, hp=1)
-        tick = PURSUIT_TICK
+        self.search.orders(frame(PURSUIT_TICK, self.army, [structure]), self.baseline)
+        tick = PURSUIT_TICK + NEGLECT_TICKS
         orders = self.search.orders(frame(tick, self.army, [structure]), self.baseline)
         self.assertEqual(self.search.mode, "pursue")
         self.assertEqual({order["target"] for order in orders if order["action"] == "attack"}, {20})
@@ -90,4 +91,24 @@ class EndgameTest(unittest.TestCase):
         structure = dict(id=20, type="weap", cellX=18, cellY=13, weapons=[], own=False, hp=3)
         harvester = dict(id=21, type="harv", cellX=13, cellY=12, weapons=[], own=False, hp=1)
         self.search.orders(frame(PURSUIT_TICK, self.army, [harvester, structure]), self.baseline)
-        self.assertEqual({order["target"] for order in self.search.issued}, {20})
+        self.search.orders(frame(PURSUIT_TICK + NEGLECT_TICKS, self.army, [harvester, structure]), self.baseline)
+        attacks = [order for order in self.search.issued if order["action"] == "attack"]
+        self.assertEqual(len(attacks), 2)
+        self.assertEqual({order["target"] for order in attacks}, {20})
+
+    def test_accepted_busy_attack_preserves_stock_and_avoids_detachment(self):
+        structure = dict(id=20, type="weap", cellX=13, cellY=13, weapons=[], own=False, hp=3)
+        attack = dict(actor=1, action="attack", target=20)
+        self.search.orders(frame(PURSUIT_TICK, self.army, [structure]), [attack])
+        self.army[0]["idle"] = False
+        self.search.orders(frame(PURSUIT_TICK + NEGLECT_TICKS, self.army, [structure]), [])
+        self.assertEqual(self.search.active_attacks, {1: 20})
+        self.assertFalse(any(order["action"] == "attack" for order in self.search.issued))
+
+    def test_two_available_scouts_follow_separate_goals_with_eight_units(self):
+        dispersed = [unit(uid, x=14 if uid <= 4 else 23, y=5 if uid <= 4 else 19)
+                     for uid in range(1, 9)]
+        self.search.orders(frame(START_TICK, dispersed), [])
+        self.assertEqual(len(self.search.issued), 2)
+        goals = [route[0] for route in self.search.routes.values()]
+        self.assertGreaterEqual(abs(goals[0][0] - goals[1][0]) + abs(goals[0][1] - goals[1][1]), 8)
