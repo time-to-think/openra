@@ -34,9 +34,11 @@ class EndgameSearch:
         self.visited = {}
         self.targets = {}
         self.last_orders = []
+        self.issued = ()
 
     def orders(self, frame, baseline_orders=None):
         baseline = self.inner.orders(frame) if baseline_orders is None else baseline_orders
+        self.issued = ()
         own, enemy = teams(frame)
         enemy = [actor for actor in enemy if actor["type"] not in AIR]
         army = [actor for actor in own if armed_ground(actor)]
@@ -62,6 +64,7 @@ class EndgameSearch:
                     if 0 <= (index := entry["index"]) < len(self.last_orders)}
         orders = (self.pursue(frame, army, enemy, rejected)[:capacity] if enemy
                   else self.explore(frame, army, capacity, rejected))
+        self.issued = tuple(orders)
         for order in orders:
             if order["action"] == "attack":
                 self.attacks += 1
