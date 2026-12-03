@@ -205,6 +205,29 @@ class ArenaPolicyTests(unittest.TestCase):
                 self.assertEqual(controller.orders(frame(6032, army[:-1], idle)), three_units)
                 model.logits.assert_called_once_with("floor", [0.5, 0.5, 0.5, 1 / 3])
 
+    def test_mixed_floor_only_substitutes_an_eligible_supplemental_order(self):
+        inner, model = Mock(), Mock()
+        model.logits.return_value = [1., 0., 0.]
+        enemy = actor(1, "harv", 20, 10, own=False)
+        rifles = [actor(uid, "e1", 5, 10) for uid in range(10, 14)]
+        grenadiers = [actor(uid, "e2", 5, 10) for uid in range(14, 18)]
+        primary = dict(actor=5, action="produce", item="e1", queue="Infantry")
+        stock = dict(actor=3, action="produce", item="e1", queue="Infantry")
+        for cash, units, buildable, expected in (
+            (150, rifles, ["e1", "e2"], [primary, stock | {"item": "e2"}]),
+            (149, rifles, ["e1", "e2"], [primary, stock]),
+            (150, rifles[:-1], ["e1", "e2"], [primary, stock]),
+            (150, rifles + grenadiers, ["e1", "e2"], [primary, stock]),
+            (150, rifles, ["e1"], [primary, stock]),
+        ):
+            with self.subTest(cash=cash, units=len(units), buildable=buildable):
+                controller = ReinforcementFloor(inner, model, mixed_infantry=True)
+                inner.orders.return_value = [primary]
+                observed = frame(1, [enemy, *units], queue(3, "Infantry", buildable=buildable))
+                observed["economy"].update(cash=cash, resources=0)
+                self.assertEqual(controller.orders(observed), expected)
+                self.assertEqual(inner.orders.return_value, [primary])
+
     def test_reinforcement_respects_final_dispatch_and_army_limit(self):
         inner = Mock()
         controller = Reinforcement(inner)

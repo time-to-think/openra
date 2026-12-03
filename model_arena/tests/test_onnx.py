@@ -7,7 +7,8 @@ import unittest
 from unittest.mock import patch
 
 from model_arena.weights import (
-    ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
+    ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, MIXED_ARCHITECTURE, POSTCONTACT_ARCHITECTURE,
+    REINFORCEMENT_ARCHITECTURE,
     ModelFormatError, load_model,
 )
 
@@ -163,6 +164,22 @@ class OnnxTest(unittest.TestCase):
         loaded = self.load(proto)
         self.assertIsInstance(make_controller(loaded, "Multi0", 0), EndgameSearch)
         self.assertEqual(loaded.logits("floor", [4., 1., 1., 0.]), stock.logits("floor", [4., 1., 1., 0.]))
+        proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))
+        self.assert_rejected(proto, "one affine operator")
+
+    def test_mixed_profile_uses_the_same_floor_graph_contract(self):
+        from model_arena.policy import make_controller
+
+        proto = floor_fixture()
+        stock = self.load(proto)
+        helper.set_model_props(proto, {
+            "openra.architecture": MIXED_ARCHITECTURE, "openra.format_version": "1",
+        })
+        loaded = self.load(proto)
+        self.assertTrue(make_controller(loaded, "Multi1", 0).mixed_infantry)
+        self.assertFalse(make_controller(stock, "Multi1", 0).mixed_infantry)
+        features = [4., 1., 1., 0.]
+        self.assertEqual(loaded.logits("floor", features), stock.logits("floor", features))
         proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))
         self.assert_rejected(proto, "one affine operator")
 

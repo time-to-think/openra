@@ -19,9 +19,10 @@ def floor_features(frame, count):
 
 
 class ReinforcementFloor:
-    def __init__(self, inner, model):
+    def __init__(self, inner, model, *, mixed_infantry=False):
         self.inner, self.model = inner, model
         self.target = None
+        self.mixed_infantry = mixed_infantry
 
     def orders(self, frame):
         own, visible = teams(frame)
@@ -32,4 +33,14 @@ class ReinforcementFloor:
         orders = self.inner.orders(frame)
         if not self.target:
             return orders
-        return append_reinforcement(frame, orders, count, self.target)
+        reinforced = append_reinforcement(frame, orders, count, self.target)
+        if self.mixed_infantry and len(reinforced) > len(orders) and wallet(frame) >= 150:
+            rifles = sum(actor["type"] == "e1" for actor in own)
+            grenadiers = sum(actor["type"] == "e2" for actor in own)
+            supplemental = reinforced[-1]
+            if rifles >= 4 and grenadiers < 4 and any(
+                queue["actor"] == supplemental["actor"] and queue["current"] is None
+                and "e2" in queue["buildable"] for queue in frame["economy"]["queues"]
+            ):
+                reinforced[-1] = supplemental | {"item": "e2"}
+        return reinforced

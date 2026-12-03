@@ -9,7 +9,7 @@ Export a model with ONNX IR version 8 and opset 17 in the default domain. Set th
 | Key | Value |
 | --- | --- |
 | `openra.format_version` | `1` |
-| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, `ra-g8-postcontact-floor-ppo-v1`, or `ra-g8-postcontact-floor-ppo-endgame-v2` |
+| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, `ra-g8-postcontact-floor-ppo-v1`, `ra-g8-postcontact-floor-ppo-endgame-v2`, or `ra-g8-postcontact-floor-ppo-mixed-v1` |
 
 Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. The post-contact profiles share the `postcontact` head. The floor PPO profiles add the floor head.
 
@@ -45,6 +45,10 @@ The graph must implement the floor head as one `Gemm` with `transB=1`, input `fl
 Selecting `ra-g8-postcontact-floor-ppo-endgame-v2` applies [endgame search](../model_arena/policy/endgame.py) to the same floor PPO graph. A copy of a floor PPO model can opt in by changing only its `openra.architecture` metadata value. The existing architecture retains its behavior.
 
 At or after tick 4800, with at least four armed ground units, one available scout checks last-known enemy structures and enemy-side terrain that is overdue for another look. Eight armed units allow a second separated scout. Both use locally observed passable terrain and stay under the original controller while near an armed enemy or assigned an attack. At or after tick 6000, up to two nearby idle units can attack a visible unarmed structure or construction vehicle if its health has held steady for 144 ticks and the baseline army has no attack assigned to it. The controller retains production and harvesting orders and uses the normal match tick limit, victory rules, and fog-limited observations.
+
+## Experimental mixed infantry profile
+
+Selecting `ra-g8-postcontact-floor-ppo-mixed-v1` uses the same floor PPO graph and retains its original macro orders. When the reinforcement floor appends an E1 rifle infantry order, the profile substitutes one E2 grenadier if the selected queue can build E2, the side has at least 150 credits in cash plus resources, and it owns at least four E1 and fewer than four E2. A copy of a floor PPO model can opt in by changing its `openra.architecture` metadata. This experimental profile requires a compatible arena launcher.
 
 ## Supported graphs
 

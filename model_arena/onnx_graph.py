@@ -8,7 +8,8 @@ from onnx import ModelProto, TensorProto
 
 from .onnx_ops import fields, gemm_attributes, operation
 from .weights import (
-    _ARCHITECTURES, ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, POSTCONTACT_ARCHITECTURE,
+    _ARCHITECTURES, ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, MIXED_ARCHITECTURE,
+    POSTCONTACT_ARCHITECTURE,
     REINFORCEMENT_ARCHITECTURE, ModelFormatError,
 )
 
@@ -23,6 +24,7 @@ _ONNX_ARCHITECTURES = {
     REINFORCEMENT_ARCHITECTURE: _ARCHITECTURES[POSTCONTACT_ARCHITECTURE],
     FLOOR_ARCHITECTURE: _FLOOR_HEADS,
     ENDGAME_ARCHITECTURE: _FLOOR_HEADS,
+    MIXED_ARCHITECTURE: _FLOOR_HEADS,
 }
 
 
@@ -134,7 +136,8 @@ def validate(raw):
     if (len(graph.node) > MAX_NODES or len(graph.initializer) > MAX_NODES * 3
             or len(graph.value_info) > MAX_NODES * 4):
         raise ModelFormatError("ONNX graph exceeds the supported complexity")
-    inputs, outputs = checked_ports(graph, _ONNX_ARCHITECTURES[architecture])
+    heads = _ONNX_ARCHITECTURES[architecture]
+    inputs, outputs = checked_ports(graph, heads)
     tensors = {}
 
     def add_tensor(name, shape, sources):
@@ -176,6 +179,6 @@ def validate(raw):
             raise ModelFormatError(f"incorrect ONNX output shape for {port.name!r}")
         if sources != {f"{port.name.rsplit('_', 1)[0]}_obs"}:
             raise ModelFormatError(f"ONNX output {port.name!r} must depend on its own observation")
-    if architecture in (FLOOR_ARCHITECTURE, ENDGAME_ARCHITECTURE):
+    if heads is _FLOOR_HEADS:
         validate_floor(graph)
     return model.SerializeToString(), architecture, inputs, outputs
