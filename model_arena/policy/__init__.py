@@ -33,6 +33,11 @@ class ArenaController:
         self.tactic = "attack"
         self.last = {stage: -cooldown for stage, cooldown in CADENCE.items()}
 
+    def release_field_control(self, actors):
+        for uid in actors:
+            self.macro.targets.pop(uid, None)
+            self.schedule.destinations.pop(uid, None)
+
     def orders(self, frame):
         if frame["slot"] != self.slot:
             raise ValueError("Policy frame belongs to another slot")
@@ -132,5 +137,6 @@ def make_controller(model, slot, seed):
     if model.architecture == FLOOR_ARCHITECTURE:
         return ReinforcementFloor(ArenaController(model, slot, PostContact(model)), model)
     if model.architecture == ENDGAME_ARCHITECTURE:
-        return EndgameSearch(ReinforcementFloor(ArenaController(model, slot, PostContact(model)), model))
+        arena = ArenaController(model, slot, PostContact(model))
+        return EndgameSearch(ReinforcementFloor(arena, model), on_control=arena.release_field_control)
     raise ValueError(f"Unsupported model arena architecture: {model.architecture}")

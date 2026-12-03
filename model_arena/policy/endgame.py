@@ -18,8 +18,9 @@ STATIC = (*STATIC_OBJECTIVES, "afld", "apwr", "atek", "bio", "facf", "gun",
 
 
 class EndgameSearch:
-    def __init__(self, inner=None):
+    def __init__(self, inner=None, on_control=None):
         self.inner = inner
+        self.on_control = on_control
         self.mode = None
         self.waypoints = self.attacks = 0
         self.home = None
@@ -71,11 +72,8 @@ class EndgameSearch:
         kept = [order for order in baseline if order["action"] in FIELD_ACTIONS
                 and order["actor"] not in controlled]
         self.last_orders = (reserved + orders + kept)[:MAX_ORDERS]
-        if self.inner is not None:
-            arena = self.inner.inner
-            for uid in controlled:
-                arena.macro.targets.pop(uid, None)
-                arena.schedule.destinations.pop(uid, None)
+        if self.on_control is not None:
+            self.on_control(controlled)
         return self.last_orders
 
     def observe(self, tick, own, enemy):

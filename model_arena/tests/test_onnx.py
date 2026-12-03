@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from model_arena.weights import (
-    FLOOR_ARCHITECTURE, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
+    ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
     ModelFormatError, load_model,
 )
 
@@ -150,6 +150,21 @@ class OnnxTest(unittest.TestCase):
         self.assert_rejected(proto, "one affine operator")
         del proto.graph.output[-1]
         self.assert_rejected(proto, "output ports")
+
+    def test_endgame_profile_uses_the_same_floor_graph_contract(self):
+        from model_arena.policy import make_controller
+        from model_arena.policy.endgame import EndgameSearch
+
+        proto = floor_fixture()
+        stock = self.load(proto)
+        helper.set_model_props(proto, {
+            "openra.architecture": ENDGAME_ARCHITECTURE, "openra.format_version": "1",
+        })
+        loaded = self.load(proto)
+        self.assertIsInstance(make_controller(loaded, "Multi0", 0), EndgameSearch)
+        self.assertEqual(loaded.logits("floor", [4., 1., 1., 0.]), stock.logits("floor", [4., 1., 1., 0.]))
+        proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))
+        self.assert_rejected(proto, "one affine operator")
 
     def test_rejects_unbounded_file_and_graph(self):
         with self.path.open("wb") as file:
