@@ -4,7 +4,10 @@ Frame encoders and order composition derive from time-to-think/openra-lab-pre
 at 7e43ca9e62405efac55f7773cb4529bc5e02d94f.
 """
 
-from ..weights import G8_ARCHITECTURE, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE
+from ..weights import (
+    FLOOR_ARCHITECTURE, G8_ARCHITECTURE, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
+)
+from .floor import ReinforcementFloor
 from .fortification import FORTIFY_ACTIONS, Fortification
 from .frontier import FrontierMemory
 from .macro import WAIT, DecisionController
@@ -124,4 +127,6 @@ def make_controller(model, slot, seed):
         return ArenaController(model, slot, PostContact(model))
     if model.architecture == REINFORCEMENT_ARCHITECTURE:
         return Reinforcement(ArenaController(model, slot, PostContact(model)))
+    if model.architecture == FLOOR_ARCHITECTURE:
+        return ReinforcementFloor(ArenaController(model, slot, PostContact(model)), model)
     raise ValueError(f"Unsupported model arena architecture: {model.architecture}")

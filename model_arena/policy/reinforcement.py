@@ -27,24 +27,30 @@ class Reinforcement:
         own, enemy = teams(frame)
         self.contact = self.contact or any(actor["type"] not in AIR for actor in enemy)
         count = sum(bool(armed_ground(actor)) for actor in own)
-        if not self.contact or count >= TARGET:
+        if not self.contact:
             return orders
-        queues = [
-            queue for queue in frame["economy"]["queues"]
-            if queue["type"] == "Infantry" and queue["current"] is None
-            and "e1" in queue["buildable"]
-        ]
-        if wallet(frame) < E1_COST or not queues:
-            return orders
-        queue_actors = {queue["actor"] for queue in queues}
-        if any(order["actor"] in queue_actors and order["action"] == "produce"
-               and order.get("item") == "e1" for order in orders):
-            return orders
-        if len(orders) >= MAX_ORDERS:
-            return orders
-        busy = {order["actor"] for order in orders}
-        queue = min((queue for queue in queues if queue["actor"] not in busy),
-                    key=lambda queue: queue["actor"], default=None)
-        if queue is None:
-            return orders
-        return orders + production(queue, "produce", "e1")
+        return append_reinforcement(frame, orders, count, TARGET)
+
+
+def append_reinforcement(frame, orders, count, target):
+    if count >= target:
+        return orders
+    queues = [
+        queue for queue in frame["economy"]["queues"]
+        if queue["type"] == "Infantry" and queue["current"] is None
+        and "e1" in queue["buildable"]
+    ]
+    if wallet(frame) < E1_COST or not queues:
+        return orders
+    queue_actors = {queue["actor"] for queue in queues}
+    if any(order["actor"] in queue_actors and order["action"] == "produce"
+           and order.get("item") == "e1" for order in orders):
+        return orders
+    if len(orders) >= MAX_ORDERS:
+        return orders
+    busy = {order["actor"] for order in orders}
+    queue = min((queue for queue in queues if queue["actor"] not in busy),
+                key=lambda queue: queue["actor"], default=None)
+    if queue is None:
+        return orders
+    return orders + production(queue, "produce", "e1")

@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from model_arena.policy import make_controller
+from model_arena.policy.floor import ReinforcementFloor
 from model_arena.policy.reinforcement import Reinforcement
 from model_arena.policy.schedule import MAX_ORDERS, OrderSchedule
 from model_arena.weights import REINFORCEMENT_ARCHITECTURE
@@ -177,6 +178,32 @@ class ArenaPolicyTests(unittest.TestCase):
         stock.scores["macro"][6] = 11
         legacy = make_controller(stock, "Multi0", 42)
         self.assertEqual(legacy.orders(frame(17, [ground], barracks)), [])
+
+    def test_contextual_floor_uses_first_ground_contact_and_latches_all_choices(self):
+        enemy = actor(1, "harv", 20, 10, own=False)
+        air = actor(2, "heli", 20, 10, own=False)
+        army = [actor(uid, "e1", 5, 10, ("move", "attack"), armed=True) for uid in range(10, 14)]
+        busy = queue(3, "Infantry", buildable=["e1"], current="e1")
+        idle = queue(3, "Infantry", buildable=["e1"])
+        added = dict(actor=3, action="produce", item="e1", queue="Infantry")
+
+        for logits, four_units, three_units in (
+            ((1., 1., 1.), [added], [added]),
+            ((0., 1., 0.), [], [added]),
+            ((0., 0., 1.), [], []),
+        ):
+            with self.subTest(logits=logits):
+                inner, model = Mock(), Mock()
+                inner.orders.return_value = []
+                model.logits.return_value = logits
+                controller = ReinforcementFloor(inner, model)
+                self.assertEqual(controller.orders(frame(1, [air, *army], idle)), [])
+                seen = frame(6000, [enemy, *army], busy)
+                seen["economy"].update(cash=250, resources=750)
+                self.assertEqual(controller.orders(seen), [])
+                self.assertEqual(controller.orders(frame(6016, army, idle)), four_units)
+                self.assertEqual(controller.orders(frame(6032, army[:-1], idle)), three_units)
+                model.logits.assert_called_once_with("floor", [0.5, 0.5, 0.5, 1 / 3])
 
     def test_reinforcement_respects_final_dispatch_and_army_limit(self):
         inner = Mock()

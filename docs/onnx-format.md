@@ -9,9 +9,9 @@ Export a model with ONNX IR version 8 and opset 17 in the default domain. Set th
 | Key | Value |
 | --- | --- |
 | `openra.format_version` | `1` |
-| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, or `ra-g8-postcontact-reinforce8-v1` |
+| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, or `ra-g8-postcontact-floor-ppo-v1` |
 
-Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. Both post-contact architectures use the same `postcontact` head and graph interface.
+Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. The post-contact profiles share the `postcontact` head. Only the floor PPO profile adds the floor head.
 
 | Head | Input (width) | Output (width) | Logit order |
 | --- | --- | --- | --- |
@@ -31,6 +31,14 @@ Use the source feature builders as the reference for encodings, normalization, a
 The ONNX-only `ra-g8-postcontact-reinforce8-v1` architecture runs the stock post-contact controller, then applies the [fixed reinforcement rule](../model_arena/policy/reinforcement.py). The first visible non-air enemy actor enables the rule for that side until the match ends. With fewer than eight armed ground units and at least 100 credits in cash plus resources, the controller can append one rifle infantry (`e1`) production order. The packet must have fewer than 64 orders. The rule selects the lowest actor ID among idle Infantry queues that can build `e1` and whose actor has no outgoing order. Any existing `e1` production order on an otherwise eligible Infantry queue suppresses the addition.
 
 The profile is selected by the architecture metadata and requires a runner that recognizes that identifier. Older arena versions reject it as unsupported.
+
+## Learned reinforcement floor profile
+
+The ONNX-only `ra-g8-postcontact-floor-ppo-v1` profile runs the stock post-contact controller with a learned reinforcement target. At the first playable observation with a visible non-air enemy, it passes four float32 features to `floor_obs` (width 4). In order, these are the armed ground unit count divided by 8, cash plus resources divided by 2000, observed tick divided by 12000, and the number of Infantry queues that can build `e1` divided by 3. Each feature is clipped to [0, 1]. The queue feature includes busy queues.
+
+The controller latches the first maximum of `floor_logits` (width 3), ordered as targets 8, 4, and stock dispatch. For targets 8 and 4, the dispatch rule above uses the chosen target as its armed ground unit threshold. The stock choice and games without visible ground contact use stock dispatch.
+
+The graph must implement the floor head as one `Gemm` with `transB=1`, input `floor_obs`, inline float32 weights of shape [3, 4], and inline float32 bias of shape [3]. The floor head parameters and output are exclusive to the floor head. The profile has no floor value port.
 
 ## Supported graphs
 

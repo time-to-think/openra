@@ -6,7 +6,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from model_arena.weights import REINFORCEMENT_ARCHITECTURE, ModelFormatError, load_model
+from model_arena.weights import (
+    FLOOR_ARCHITECTURE, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
+    ModelFormatError, load_model,
+)
 
 
 HAS_ONNX = all(importlib.util.find_spec(name) for name in ("onnx", "onnxruntime"))
@@ -54,6 +57,23 @@ def fixture(hidden_widths=(), architecture="ra-g8-v1"):
         ir_version=8, opset_imports=[helper.make_opsetid("", 17)],
     )
     helper.set_model_props(model, {"openra.architecture": architecture, "openra.format_version": "1"})
+    return model
+
+
+def floor_fixture():
+    model = fixture(architecture=POSTCONTACT_ARCHITECTURE)
+    helper.set_model_props(model, {
+        "openra.architecture": FLOOR_ARCHITECTURE, "openra.format_version": "1",
+    })
+    model.graph.input.append(helper.make_tensor_value_info("floor_obs", TensorProto.FLOAT, [1, 4]))
+    model.graph.output.append(helper.make_tensor_value_info("floor_logits", TensorProto.FLOAT, [1, 3]))
+    model.graph.initializer.extend([
+        numpy_helper.from_array(np.eye(3, 4, dtype=np.float32), "floor_weights"),
+        numpy_helper.from_array(np.array([0., 1., 2.], dtype=np.float32), "floor_bias"),
+    ])
+    model.graph.node.append(helper.make_node(
+        "Gemm", ["floor_obs", "floor_weights", "floor_bias"], ["floor_logits"], transB=1,
+    ))
     return model
 
 
@@ -115,6 +135,20 @@ class OnnxTest(unittest.TestCase):
         helper.set_model_props(proto, {
             "openra.architecture": REINFORCEMENT_ARCHITECTURE, "openra.format_version": "1",
         })
+        self.assert_rejected(proto, "output ports")
+
+    def test_floor_profile_requires_an_independent_affine_head(self):
+        proto = floor_fixture()
+        loaded = self.load(proto)
+        self.assertEqual(loaded.architecture, FLOOR_ARCHITECTURE)
+        self.assertEqual(loaded.logits("floor", [4., 1., 1., 0.]), (4., 2., 3.))
+        self.assertEqual(loaded.logits("postcontact", [3.] * 12), (3.,) * 3)
+        proto.graph.node.append(helper.make_node("Identity", ["floor_logits"], ["unused"]))
+        self.assert_rejected(proto, "one affine operator")
+        del proto.graph.node[-1]
+        proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))
+        self.assert_rejected(proto, "one affine operator")
+        del proto.graph.output[-1]
         self.assert_rejected(proto, "output ports")
 
     def test_rejects_unbounded_file_and_graph(self):
