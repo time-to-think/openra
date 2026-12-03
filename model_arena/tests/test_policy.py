@@ -228,6 +228,33 @@ class ArenaPolicyTests(unittest.TestCase):
                 self.assertEqual(controller.orders(observed), expected)
                 self.assertEqual(inner.orders.return_value, [primary])
 
+    def test_mechanized_floor_remembers_sighting_but_requires_current_vehicle(self):
+        inner, model = Mock(), Mock()
+        model.logits.return_value = [1., 0., 0.]
+        inner.orders.return_value = []
+        controller = ReinforcementFloor(inner, model, mixed_infantry=True, require_vehicle_support=True)
+        objective = actor(1, "apwr", 20, 10, own=False)
+        scout = actor(2, "harv", 20, 10, own=False)
+        tank = actor(4, "3tnk", 5, 10, ("move", "attack"), armed=True)
+        unarmed_tank = actor(4, "3tnk", 5, 10, ("move",))
+        armed_apc = actor(4, "apc", 5, 10, ("move", "attack"), armed=True)
+        rifles = [actor(uid, "e1", 5, 10) for uid in range(10, 14)]
+        barracks = queue(3, "Infantry", buildable=["e1", "e2"])
+        for tick, actors, item in (
+            (1, [scout, tank], "e1"),
+            (17, [objective], None),
+            (33, [unarmed_tank], "e1"),
+            (49, [tank], "e2"),
+            (65, [armed_apc], "e1"),
+            (81, [tank], "e2"),
+        ):
+            with self.subTest(tick=tick):
+                observed = frame(tick, [*rifles, *actors], barracks)
+                if item is None:
+                    observed["economy"].update(cash=0, resources=0)
+                expected = [dict(actor=3, action="produce", item=item, queue="Infantry")] if item else []
+                self.assertEqual(controller.orders(observed), expected)
+
     def test_reinforcement_respects_final_dispatch_and_army_limit(self):
         inner = Mock()
         controller = Reinforcement(inner)

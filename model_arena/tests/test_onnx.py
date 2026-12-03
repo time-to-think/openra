@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import patch
 
 from model_arena.weights import (
-    ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, MIXED_ARCHITECTURE, POSTCONTACT_ARCHITECTURE,
-    REINFORCEMENT_ARCHITECTURE,
+    ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, MECHANIZED_ARCHITECTURE, MIXED_ARCHITECTURE,
+    POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
     ModelFormatError, load_model,
 )
 
@@ -167,21 +167,27 @@ class OnnxTest(unittest.TestCase):
         proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))
         self.assert_rejected(proto, "one affine operator")
 
-    def test_mixed_profile_uses_the_same_floor_graph_contract(self):
+    def test_infantry_profiles_use_the_same_floor_graph_contract(self):
         from model_arena.policy import make_controller
 
-        proto = floor_fixture()
-        stock = self.load(proto)
-        helper.set_model_props(proto, {
-            "openra.architecture": MIXED_ARCHITECTURE, "openra.format_version": "1",
-        })
-        loaded = self.load(proto)
-        self.assertTrue(make_controller(loaded, "Multi1", 0).mixed_infantry)
+        stock = self.load(floor_fixture())
         self.assertFalse(make_controller(stock, "Multi1", 0).mixed_infantry)
-        features = [4., 1., 1., 0.]
-        self.assertEqual(loaded.logits("floor", features), stock.logits("floor", features))
-        proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))
-        self.assert_rejected(proto, "one affine operator")
+        for architecture, requires_support in (
+            (MIXED_ARCHITECTURE, False), (MECHANIZED_ARCHITECTURE, True),
+        ):
+            with self.subTest(architecture=architecture):
+                proto = floor_fixture()
+                helper.set_model_props(proto, {
+                    "openra.architecture": architecture, "openra.format_version": "1",
+                })
+                loaded = self.load(proto)
+                controller = make_controller(loaded, "Multi1", 0)
+                self.assertTrue(controller.mixed_infantry)
+                self.assertEqual(controller.require_vehicle_support, requires_support)
+                features = [4., 1., 1., 0.]
+                self.assertEqual(loaded.logits("floor", features), stock.logits("floor", features))
+                proto.graph.node[-1].attribute.append(helper.make_attribute("alpha", 0.0))
+                self.assert_rejected(proto, "one affine operator")
 
     def test_rejects_unbounded_file_and_graph(self):
         with self.path.open("wb") as file:

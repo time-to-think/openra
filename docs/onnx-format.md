@@ -9,7 +9,7 @@ Export a model with ONNX IR version 8 and opset 17 in the default domain. Set th
 | Key | Value |
 | --- | --- |
 | `openra.format_version` | `1` |
-| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, `ra-g8-postcontact-floor-ppo-v1`, `ra-g8-postcontact-floor-ppo-endgame-v2`, or `ra-g8-postcontact-floor-ppo-mixed-v1` |
+| `openra.architecture` | `ra-g8-v1`, `ra-g8-postcontact-v1`, `ra-g8-postcontact-reinforce8-v1`, `ra-g8-postcontact-floor-ppo-v1`, `ra-g8-postcontact-floor-ppo-endgame-v2`, `ra-g8-postcontact-floor-ppo-mixed-v1`, or `ra-g8-postcontact-floor-ppo-mechanized-v1` |
 
 Use the following input and output names. Each tensor is float32 with a fixed shape `[1, width]`, including the batch dimension. Every head listed for the chosen architecture is required. The post-contact profiles share the `postcontact` head. The floor PPO profiles add the floor head.
 
@@ -49,6 +49,10 @@ At or after tick 4800, with at least four armed ground units, one available scou
 ## Experimental mixed infantry profile
 
 Selecting `ra-g8-postcontact-floor-ppo-mixed-v1` uses the same floor PPO graph and retains its original macro orders. When the reinforcement floor appends an E1 rifle infantry order, the profile substitutes one E2 grenadier if the selected queue can build E2, the side has at least 150 credits in cash plus resources, and it owns at least four E1 and fewer than four E2. A copy of a floor PPO model can opt in by changing its `openra.architecture` metadata. This experimental profile requires a compatible arena launcher.
+
+## Experimental mechanized infantry profile
+
+Selecting `ra-g8-postcontact-floor-ppo-mechanized-v1` uses the same graph and the mixed infantry rules above with two additional conditions. The side must have seen a visible enemy construction yard, barracks, war factory, refinery, power plant, advanced power plant, service depot, or radar dome at least once. Each substitution also requires an armed Mobile Flak or tank that the side owns and that can move and attack. The sighting persists for that match even after the building leaves visibility.
 
 ## Supported graphs
 

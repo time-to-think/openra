@@ -5,8 +5,8 @@ at 7e43ca9e62405efac55f7773cb4529bc5e02d94f.
 """
 
 from ..weights import (
-    ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, G8_ARCHITECTURE, MIXED_ARCHITECTURE,
-    POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
+    ENDGAME_ARCHITECTURE, FLOOR_ARCHITECTURE, G8_ARCHITECTURE, MECHANIZED_ARCHITECTURE,
+    MIXED_ARCHITECTURE, POSTCONTACT_ARCHITECTURE, REINFORCEMENT_ARCHITECTURE,
 )
 from .endgame import EndgameSearch
 from .floor import ReinforcementFloor
@@ -134,10 +134,11 @@ def make_controller(model, slot, seed):
         return ArenaController(model, slot, PostContact(model))
     if model.architecture == REINFORCEMENT_ARCHITECTURE:
         return Reinforcement(ArenaController(model, slot, PostContact(model)))
-    if model.architecture in (FLOOR_ARCHITECTURE, MIXED_ARCHITECTURE):
+    if model.architecture in (FLOOR_ARCHITECTURE, MIXED_ARCHITECTURE, MECHANIZED_ARCHITECTURE):
         return ReinforcementFloor(
             ArenaController(model, slot, PostContact(model)), model,
-            mixed_infantry=model.architecture == MIXED_ARCHITECTURE,
+            mixed_infantry=model.architecture != FLOOR_ARCHITECTURE,
+            require_vehicle_support=model.architecture == MECHANIZED_ARCHITECTURE,
         )
     if model.architecture == ENDGAME_ARCHITECTURE:
         arena = ArenaController(model, slot, PostContact(model))
