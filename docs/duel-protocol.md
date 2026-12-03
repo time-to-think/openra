@@ -62,6 +62,8 @@ Use a map directory name from the table as `Launch.Map` with `Launch.Bots=Multi0
 
 Reserve both Fork and Ridge layouts for final evaluation, including their full-vision variants. To record the engine's map UID, set `ENGINE_DIR` to the repository root and run `dotnet bin/OpenRA.Utility.dll ra --map-hash mods/ra/maps/<map-directory>`. The UID can also be supplied directly as `Launch.Map`.
 
+`economy-league-two-routes-fog` is a standalone 51 × 47 scouting map with the same Economy League start. A central forest separates the main approach near row 16 from the southern flank near row 34. At the center column, the clear approaches are separated by 13 forest cells, beyond the sight range of ground scouts. Both sides start with a harvester next to starter ore and have access to ore along both approaches. Terrain, ore, and starting movement-blocking footprints mirror across column 26. Structures keep their stock orientation, targeting offsets, and production exit selection. Defender deployments follow the players' orders during the match.
+
 ## Launching a duel
 
 Build OpenRA and install Red Alert assets in the support directory. Start your trainer on port 47001, then run the following from the repository root in PowerShell. Create the support directory first and choose unused output file names for a fresh run.

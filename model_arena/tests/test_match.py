@@ -30,7 +30,7 @@ def frames_and_result():
 class ModelArenaTest(unittest.TestCase):
     def test_map_uids_resolve_to_training_fog_maps(self):
         self.assertEqual(DEFAULT_MAP, "economy-league-crossroads-fog")
-        self.assertEqual(set(MAPS), {f"economy-league-{name}-fog" for name in ("crossroads", "basin", "ridge", "fork")})
+        self.assertEqual(set(MAPS), {f"economy-league-{name}-fog" for name in ("crossroads", "basin", "ridge", "fork", "two-routes")})
         for name, uid in MAPS.items():
             with self.subTest(map=name):
                 self.assertEqual(arena.resolve_map(name), (name, uid))
