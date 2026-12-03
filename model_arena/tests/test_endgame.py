@@ -71,3 +71,23 @@ class EndgameTest(unittest.TestCase):
         self.assertEqual(self.search.orders(frame(START_TICK, self.army, enemies), self.baseline),
                          self.baseline)
         self.assertIsNone(self.search.mode)
+
+    def test_a_spare_scout_can_move_during_unrelated_combat(self):
+        distant = [unit(1), unit(2), unit(3), unit(4, x=23)]
+        enemies = [dict(id=11, type="e1", cellX=13, cellY=12, own=False, weapons=[{}])]
+        attack = dict(actor=1, action="attack", target=11)
+        orders = self.search.orders(frame(START_TICK, distant, enemies), [attack])
+        self.assertIn(attack, orders)
+        self.assertEqual(self.search.mode, "search")
+        self.assertEqual([(order["actor"], order["action"]) for order in self.search.issued], [(4, "move")])
+        enemies[0]["cellX"] = 23
+        orders = self.search.orders(frame(START_TICK + 16, distant, enemies), [attack])
+        self.assertIn(attack, orders)
+        self.assertNotIn(4, self.search.scouts)
+        self.assertFalse(any(order["actor"] == 4 for order in self.search.issued))
+
+    def test_building_takes_precedence_over_nearby_harvester_in_quiet_pursuit(self):
+        structure = dict(id=20, type="weap", cellX=18, cellY=13, weapons=[], own=False, hp=3)
+        harvester = dict(id=21, type="harv", cellX=13, cellY=12, weapons=[], own=False, hp=1)
+        self.search.orders(frame(PURSUIT_TICK, self.army, [harvester, structure]), self.baseline)
+        self.assertEqual({order["target"] for order in self.search.issued}, {20})
