@@ -3,6 +3,7 @@ from unittest.mock import Mock
 
 from model_arena.policy import make_controller
 from model_arena.policy.floor import ReinforcementFloor
+from model_arena.policy.macro import DecisionController
 from model_arena.policy.reinforcement import Reinforcement
 from model_arena.policy.schedule import MAX_ORDERS, OrderSchedule
 from model_arena.policy.vehicle_floor import VehicleFloor
@@ -70,6 +71,14 @@ def queue(uid, kind, *, buildable=(), current=None, placement=()):
 
 
 class ArenaPolicyTests(unittest.TestCase):
+    def test_diagonal_east_slot_uses_the_same_macro_encoding_as_the_adjacent_east_slot(self):
+        barracks = actor(1, "barr", 40, 22)
+        controller = DecisionController()
+        adjacent = controller.observe(frame(16, [barracks], slot="Multi1"))
+        diagonal = controller.observe(frame(16, [barracks], slot="Multi2"))
+        self.assertEqual(adjacent, diagonal)
+        self.assertEqual(diagonal[3][9], 10 / 24)
+
     def test_factory_frontier_and_fortification_issue_native_orders(self):
         model = TestModel()
         policy = make_controller(model, "Multi0", 42)

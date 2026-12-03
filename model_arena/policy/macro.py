@@ -32,7 +32,7 @@ def features(frame, own, enemy, queues, tactical, target):
         center_x = 0
         if barracks:
             center_x = barracks["x"] / 1024
-            if frame["slot"] == "Multi1":
+            if frame["slot"] != "Multi0":
                 center_x = frame["map"]["left"] + frame["map"]["right"] - center_x
         readings.extend(
             [

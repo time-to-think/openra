@@ -7,11 +7,13 @@ import shutil
 import sys
 
 
+FOUR_CORNERS = "economy-league-four-corners-fog"
 MAPS = {
     "economy-league-crossroads-fog": "eb6ddcfc8d1aaafd6b9e1669648e2b70489e2c7d",
     "economy-league-basin-fog": "7238c1bc2798c2d5a1b29acd647637b5d7e7a131",
     "economy-league-ridge-fog": "eec14e40a7ae38c9b8f9752213257f6c0a57c319",
     "economy-league-fork-fog": "f20376e9540257a03795d6496191ec0b1bfa29da",
+    FOUR_CORNERS: "849bd948f4c269ade4ae21e9046f331688d77ca4",
     "economy-league-two-routes-fog": "79b1a55ba46bad11ab99a988ec524d44e69ff118",
 }
 DEFAULT_MAP = next(iter(MAPS))
@@ -100,11 +102,12 @@ def stage_content(engine, explicit, scratch):
     )
 
 
-def engine_arguments(engine, scratch, result_path, map_uid, seed, headless):
+def engine_arguments(engine, scratch, result_path, map_uid, seed, headless, slots=SLOTS):
+    bots = ",".join(f"{slot}:external" for slot in slots)
     args = [
         "dotnet", str(engine / "bin" / "OpenRA.dll"), "Game.Mod=ra",
         f"Engine.EngineDir={engine}", f"Engine.SupportDir={scratch}", f"Launch.Map={map_uid}",
-        "Launch.Bots=Multi0:external,Multi1:external", "Launch.Spectate=true",
+        f"Launch.Bots={bots}", "Launch.Spectate=true",
         f"Launch.Seed={seed}", f"Launch.MaxTicks={TICK_CAP}", f"Launch.ResultFile={result_path}",
         "Sound.Mute=true", "Game.FetchNews=false",
     ]

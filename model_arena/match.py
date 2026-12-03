@@ -5,7 +5,7 @@ from contextlib import AsyncExitStack, suppress
 import json
 import os
 
-from .engine import INTERVAL, SLOTS, TICK_CAP, engine_arguments
+from .engine import INTERVAL, TICK_CAP, engine_arguments
 
 
 MAX_FRAME_BYTES = 8 * 1024 * 1024
@@ -96,8 +96,8 @@ def check_result(result, frames, map_uid, seed):
             or reason not in ("gameover", "timeout") or (reason == "timeout" and ticks != TICK_CAP)):
         raise ValueError("OpenRA returned an invalid match end")
     players = result["players"]
-    if len(players) != len(SLOTS) or {player["slot"] for player in players} != set(SLOTS):
-        raise ValueError("OpenRA result must contain both tournament slots")
+    if len(players) != len(frames) or {player["slot"] for player in players} != frames.keys():
+        raise ValueError("OpenRA result must contain the active policy slots")
     for player in players:
         end = frames[player["slot"]]
         if (player["botType"] != "external" or end.get("reason") != reason or end["tick"] != ticks
@@ -115,15 +115,15 @@ async def play(engine, scratch, map_uid, seed, headless, controllers):
     env.update(OPENRA_POLICY_INTERVAL=str(INTERVAL), OPENRA_POLICY_TIMEOUT_MS="5000")
     async with AsyncExitStack() as stack:
         peers = {}
-        for slot in SLOTS:
+        for slot in controllers:
             port, peers[slot] = await listen(stack)
             env[f"OPENRA_POLICY_PORT_{slot}"] = str(port)
         with log_path.open("wb") as log:
             process = await asyncio.create_subprocess_exec(
-                *engine_arguments(engine, scratch, result_path, map_uid, seed, headless),
+                *engine_arguments(engine, scratch, result_path, map_uid, seed, headless, slots=controllers),
                 cwd=engine, env=env, stdout=log, stderr=asyncio.subprocess.STDOUT,
             )
-        workers = {slot: asyncio.create_task(serve(slot, controllers[slot], peers[slot])) for slot in SLOTS}
+        workers = {slot: asyncio.create_task(serve(slot, controllers[slot], peers[slot])) for slot in controllers}
         exited = asyncio.create_task(process.wait())
         tasks = [exited, *workers.values()]
         try:
@@ -148,7 +148,7 @@ async def play(engine, scratch, map_uid, seed, headless, controllers):
             try:
                 await asyncio.wait_for(asyncio.gather(*workers.values()), SHUTDOWN_TIMEOUT)
             except asyncio.TimeoutError as exc:
-                raise ValueError("OpenRA exited without two complete policy end frames") from exc
+                raise ValueError("OpenRA exited without all policy end frames") from exc
             frames = {slot: worker.result() for slot, worker in workers.items()}
             return check_result(result, frames, map_uid, seed)
         except (OSError, ValueError, KeyError, TypeError) as exc:

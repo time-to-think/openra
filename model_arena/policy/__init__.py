@@ -128,7 +128,7 @@ class ArenaController:
 
 def make_controller(model, slot, seed):
     """Create fresh policy state. Argmax inference has no random choices."""
-    if slot not in ("Multi0", "Multi1"):
+    if slot not in ("Multi0", "Multi1", "Multi2"):
         raise ValueError(f"Unsupported model arena slot: {slot}")
     if model.architecture == G8_ARCHITECTURE:
         return ArenaController(model, slot, None)

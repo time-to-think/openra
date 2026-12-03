@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from model_arena import __main__ as arena
-from model_arena.engine import DEFAULT_MAP, MAPS, ROOT, SLOTS, required_content
+from model_arena.engine import DEFAULT_MAP, FOUR_CORNERS, MAPS, ROOT, SLOTS, engine_arguments, required_content
 from model_arena.match import check_result, read_frame
 
 
@@ -30,7 +30,7 @@ def frames_and_result():
 class ModelArenaTest(unittest.TestCase):
     def test_map_uids_resolve_to_training_fog_maps(self):
         self.assertEqual(DEFAULT_MAP, "economy-league-crossroads-fog")
-        self.assertEqual(set(MAPS), {f"economy-league-{name}-fog" for name in ("crossroads", "basin", "ridge", "fork", "two-routes")})
+        self.assertEqual(set(MAPS), {f"economy-league-{name}-fog" for name in ("crossroads", "basin", "ridge", "fork", "two-routes", "four-corners")})
         for name, uid in MAPS.items():
             with self.subTest(map=name):
                 self.assertEqual(arena.resolve_map(name), (name, uid))
@@ -99,6 +99,31 @@ class ModelArenaTest(unittest.TestCase):
         self.assertEqual([entry[:3] for entry in created],
                          [("a", "Multi0", 37), ("b", "Multi1", 37), ("b", "Multi0", 37), ("a", "Multi1", 37)])
         self.assertEqual(len({entry[3] for entry in created}), 4)
+
+    def test_four_corners_diagonal_binds_only_the_opposite_policy_slots(self):
+        model = SimpleNamespace(sha256="a", architecture="G8")
+        slots = ("Multi0", "Multi2")
+        play_results = []
+
+        async def play(engine, scratch, uid, seed, headless, controllers):
+            self.assertEqual(uid, MAPS[FOUR_CORNERS])
+            self.assertEqual(tuple(controllers), slots)
+            launch = engine_arguments(engine, scratch, scratch / "result.json", uid, seed, headless, slots)
+            self.assertIn("Launch.Bots=Multi0:external,Multi2:external", launch)
+            result = {"players": [dict(slot=slot, outcome="undecided") for slot in slots]}
+            play_results.append(result)
+            return result
+
+        policy = SimpleNamespace(make_controller=lambda model, slot, seed: object())
+        with patch.dict(sys.modules, {"model_arena.policy": policy}), \
+                patch.object(arena, "load_submission", return_value=model), \
+                patch.object(arena, "engine_path", return_value=ROOT), patch.object(arena, "stage_content"), \
+                patch.object(arena, "play", side_effect=play), redirect_stderr(StringIO()), redirect_stdout(StringIO()):
+            args = ["a.oramdl", "b.oramdl", "--pairing", "diagonal", "--swap-sides"]
+            self.assertEqual(arena.main(args), 1)
+            self.assertEqual(arena.main([*args, "--map", FOUR_CORNERS, "--headless"]), 0)
+        self.assertEqual([[player["submission"] for player in match["players"]] for match in play_results],
+                         [["A", "B"], ["B", "A"]])
 
     def test_native_result_requires_both_external_slots(self):
         frames, result = frames_and_result()

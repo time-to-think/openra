@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from .engine import DEFAULT_MAP, MAPS, SLOTS, engine_path, resolve_map, stage_content
+from .engine import DEFAULT_MAP, FOUR_CORNERS, MAPS, SLOTS, engine_path, resolve_map, stage_content
 from .match import OUTCOMES, play
 
 
@@ -29,6 +29,8 @@ def arguments(argv):
         "--map", default=DEFAULT_MAP,
         help=f"training map name ({', '.join(MAPS)}) or UID (default: {DEFAULT_MAP})",
     )
+    parser.add_argument("--pairing", choices=("adjacent", "diagonal"), default="adjacent",
+                        help="four-corner start pairing (default: adjacent)")
     parser.add_argument("--seed", type=seed_value, default=1, help="match seed (default: 1)")
     parser.add_argument("--headless", action="store_true", help="run without a window and unthrottle the match")
     parser.add_argument("--swap-sides", action="store_true", help="play a second match with the same seed and reversed seats")
@@ -52,13 +54,16 @@ def run(args):
     models = (load_submission(args.model_a), load_submission(args.model_b))
     paths = (args.model_a, args.model_b)
     map_name, map_uid = resolve_map(args.map)
+    if args.pairing == "diagonal" and map_name != FOUR_CORNERS:
+        raise ValueError("Diagonal pairing requires the Four Corners map")
+    slots = ("Multi0", "Multi2") if args.pairing == "diagonal" else SLOTS
     engine = engine_path(args.engine)
     assignments = [(0, 1), (1, 0)] if args.swap_sides else [(0, 1)]
     with tempfile.TemporaryDirectory(prefix="openra-model-arena-") as directory:
         for leg, assignment in enumerate(assignments, start=1):
             scratch = Path(directory, str(leg)).resolve()
             stage_content(engine, args.content, scratch)
-            indices = dict(zip(SLOTS, assignment))
+            indices = dict(zip(slots, assignment))
             controllers = {
                 slot: make_controller(models[index], slot, args.seed)
                 for slot, index in indices.items()
@@ -70,8 +75,8 @@ def run(args):
                 }
                 for slot, index in indices.items()
             }
-            print(f"Leg {leg}, {map_name}, seed {args.seed}, "
-                  f"Multi0={seats['Multi0']['filename']!r}, Multi1={seats['Multi1']['filename']!r}", file=sys.stderr)
+            players = ", ".join(f"{slot}={seat['filename']!r}" for slot, seat in seats.items())
+            print(f"Leg {leg}, {map_name}, seed {args.seed}, {players}", file=sys.stderr)
             result = asyncio.run(play(engine, scratch, map_uid, args.seed, args.headless, controllers))
             result.update(leg=leg, mapName=map_name)
             for player in result["players"]:
