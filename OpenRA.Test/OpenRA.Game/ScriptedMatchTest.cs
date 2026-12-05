@@ -69,5 +69,27 @@ namespace OpenRA.Test
 			Assert.That(json.RootElement.GetProperty("ticksPerSecond").GetDouble(), Is.EqualTo(25));
 			Assert.That(json.RootElement.GetProperty("players")[0].GetProperty("outcome").GetString(), Is.EqualTo("won"));
 		}
+
+		[Test]
+		public void SerializesEvaluationPlayerFields()
+		{
+			var player = new MatchPlayerResult("Multi2", "normal", "soviet", "lost")
+			{
+				EliminatedTick = 900,
+				AssetValue = 4500,
+				Produced = [new(124, "e1")]
+			};
+			var result = new MatchResult("map", 2, [player, new("Multi3", "rush", "soviet", "won")], "gameover", 50, 2, -5);
+			using var json = JsonDocument.Parse(result.Serialize());
+			var lost = json.RootElement.GetProperty("players")[0];
+			Assert.That(lost.GetProperty("eliminatedTick").GetInt32(), Is.EqualTo(900));
+			Assert.That(lost.GetProperty("assetValue").GetInt32(), Is.EqualTo(4500));
+			Assert.That(lost.GetProperty("produced")[0].GetProperty("tick").GetInt32(), Is.EqualTo(124));
+			Assert.That(lost.GetProperty("produced")[0].GetProperty("type").GetString(), Is.EqualTo("e1"));
+			Assert.That(lost.GetProperty("firstEnemyBuildingDamageTick").ValueKind, Is.EqualTo(JsonValueKind.Null));
+			var won = json.RootElement.GetProperty("players")[1];
+			Assert.That(won.GetProperty("eliminatedTick").ValueKind, Is.EqualTo(JsonValueKind.Null));
+			Assert.That(won.GetProperty("produced").GetArrayLength(), Is.Zero);
+		}
 	}
 }

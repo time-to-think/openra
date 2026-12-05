@@ -9,12 +9,30 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace OpenRA
 {
-	public sealed record MatchPlayerResult(string Slot, string BotType, string Faction, string Outcome);
+	public sealed record MatchProducedUnit(int Tick, string Type);
+
+	/// <summary>Evaluation-only per-player statistics, implemented by a player actor trait.</summary>
+	public interface IScriptedMatchStatistics
+	{
+		int? EliminatedTick { get; }
+		int AssetValue { get; }
+		IReadOnlyList<MatchProducedUnit> Produced { get; }
+		int? FirstEnemyBuildingDamageTick { get; }
+	}
+
+	public sealed record MatchPlayerResult(string Slot, string BotType, string Faction, string Outcome)
+	{
+		public int? EliminatedTick { get; init; }
+		public int AssetValue { get; init; }
+		public IReadOnlyList<MatchProducedUnit> Produced { get; init; } = [];
+		public int? FirstEnemyBuildingDamageTick { get; init; }
+	}
 
 	public sealed record MatchResult(string Map, int Seed, MatchPlayerResult[] Players, string EndReason,
 		int WorldTicks, double WallSeconds, int SyncHash, double ServerWaitSeconds = 0)
