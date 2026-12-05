@@ -61,6 +61,7 @@ namespace OpenRA.Mods.Common.Traits
 				id = actor.ActorID,
 				type = actor.Info.Name,
 				own,
+				owner = actor.Owner.PlayerReference.Name,
 				position.X,
 				position.Y,
 				position.Z,
