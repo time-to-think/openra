@@ -83,17 +83,28 @@ namespace OpenRA.Mods.Common.Traits
 						!enemy.IsInWorld || enemy.IsDead || !PolicyObservation.IsVisibleEnemy(player, enemy))
 						return "invalid-target";
 
-					var target = Target.FromActor(enemy);
-					if (!target.IsValidFor(actor) || !actor.TraitsImplementing<AttackBase>()
-						.Any(a => !a.IsTraitPaused && a.HasAnyValidWeapons(target)))
+					if (!CanAttack(actor, enemy))
 						return "cannot-attack";
 
-					order = new Order("Attack", actor, target, false);
+					order = new Order("Attack", actor, Target.FromActor(enemy), false);
 					return null;
 
 				default:
 					return "invalid-action";
 			}
+		}
+
+		public static bool CanAttack(Actor actor, Actor enemy)
+		{
+			var target = Target.FromActor(enemy);
+			return target.IsValidFor(actor) && actor.TraitsImplementing<AttackBase>().Any(a => !a.IsTraitPaused && a.HasAnyValidWeapons(target));
+		}
+
+		// Sorted ids of observed enemies the actor may attack, or null when there are none.
+		public static uint[] AttackTargets(Actor actor, IEnumerable<Actor> enemies)
+		{
+			var ids = enemies.Where(e => CanAttack(actor, e)).Select(e => e.ActorID).Order().ToArray();
+			return ids.Length > 0 ? ids : null;
 		}
 
 		public static bool CanMove(Mobile mobile) => mobile != null && !mobile.IsTraitDisabled && !mobile.IsTraitPaused;

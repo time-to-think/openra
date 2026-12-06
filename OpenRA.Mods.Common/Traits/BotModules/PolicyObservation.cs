@@ -41,10 +41,11 @@ namespace OpenRA.Mods.Common.Traits
 			if (tokens && PolicyTokenAudit.Enabled)
 				PolicyTokenAudit.Record(player, actors.Values.Where(a => a.Owner != player), frozen);
 
+			var enemies = tokens ? actors.Values.Where(a => a.Owner != player).ToArray() : null;
 			return new Observation(
 				"observation", DuelPolicyProtocol.Version, player.PlayerReference.Name, episode, world.WorldTick,
 				new { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom },
-				actors.Values.Select(a => tokens ? TokenView(player, a, economy) : ActorView(player, a, economy)).ToArray(),
+				actors.Values.Select(a => tokens ? TokenView(player, a, economy, enemies) : ActorView(player, a, economy)).ToArray(),
 				tokens ? [] : world.Effects.OfType<Bullet>().Where(b => player.Shroud.IsVisible(b.Position)).Select(b => ProjectileView(player, b)).ToArray(),
 				rejectedOrders,
 				economy?.CreateView(actors.Values))
@@ -70,13 +71,15 @@ namespace OpenRA.Mods.Common.Traits
 			public BotOrderEntry[] BotOrders { get; init; }
 		}
 
-		static object TokenView(Player player, Actor actor, PolicyEconomy economy)
+		static object TokenView(Player player, Actor actor, PolicyEconomy economy, Actor[] enemies)
 		{
 			var health = actor.Trait<Health>();
 			var own = actor.Owner == player;
 			var mobile = actor.TraitOrDefault<Mobile>();
 			var position = actor.CenterPosition;
 			var cell = actor.Location;
+			var attackTargets = own && actor.TraitsImplementing<AttackBase>().Any(a => !a.IsTraitDisabled && !a.IsTraitPaused)
+				? PolicyOrders.AttackTargets(actor, enemies) : null;
 			return new
 			{
 				id = actor.ActorID,
@@ -93,7 +96,8 @@ namespace OpenRA.Mods.Common.Traits
 				facing = actor.TraitOrDefault<IFacing>()?.Facing.Angle,
 				idle = own ? actor.IsIdle : (bool?)null,
 				speed = own ? mobile?.MovementSpeedForCell(cell) : null,
-				legalActions = own ? LegalActions(player, actor, mobile, economy, true) : null,
+				legalActions = own ? LegalActions(player, actor, mobile, economy, true, attackTargets) : null,
+				attackTargets,
 				activity = own ? PolicyTokens.Activity(actor) : null,
 				cargo = own ? PolicyTokens.Cargo(actor) : null
 			};
@@ -122,7 +126,7 @@ namespace OpenRA.Mods.Common.Traits
 				facing = actor.TraitOrDefault<IFacing>()?.Facing.Angle,
 				idle = own ? actor.IsIdle : (bool?)null,
 				speed = own ? mobile?.MovementSpeedForCell(cell) : null,
-				legalActions = own ? LegalActions(player, actor, mobile, economy, false) : null,
+				legalActions = own ? LegalActions(player, actor, mobile, economy, false, null) : null,
 				terrain = own && mobile != null ? TerrainView(player, mobile, cell) : null,
 				weapons = actor.TraitsImplementing<Armament>().Select(a => WeaponView(a, own)).ToArray()
 			};
@@ -135,7 +139,7 @@ namespace OpenRA.Mods.Common.Traits
 				cell => shroud.IsExplored(cell) && shroud.IsVisible(cell), mobile.CanExistInCell);
 		}
 
-		static List<string> LegalActions(Player player, Actor actor, Mobile mobile, PolicyEconomy economy, bool tokens)
+		static List<string> LegalActions(Player player, Actor actor, Mobile mobile, PolicyEconomy economy, bool tokens, uint[] attackTargets)
 		{
 			var actions = new List<string>(4) { "noop", "stop" };
 			var canMove = PolicyOrders.CanMove(mobile);
@@ -144,7 +148,10 @@ namespace OpenRA.Mods.Common.Traits
 
 			if (actor.TraitsImplementing<AttackBase>().Any(a => !a.IsTraitDisabled && !a.IsTraitPaused))
 			{
-				actions.Add("attack");
+				// In token mode attack is listed only with a target the validator would accept.
+				if (!tokens || attackTargets != null)
+					actions.Add("attack");
+
 				if (tokens && canMove && actor.TraitOrDefault<AttackMove>() != null)
 					actions.Add("attack_move");
 			}
