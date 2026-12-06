@@ -62,7 +62,15 @@ namespace OpenRA.Test
 
 			result = result with { Players = [player with { TokenAudit = new MatchTokenAudit(4, 12, 3, 0) }] };
 			Assert.That(result.Serialize(), Does.Contain(
-				"\"tokenAudit\":{\"observations\":4,\"enemyTokens\":12,\"frozenTokens\":3,\"violations\":0}"));
+				"\"tokenAudit\":{\"observations\":4,\"enemyTokens\":12,\"frozenTokens\":3,\"violations\":0," +
+				"\"enemyViolations\":0,\"frozenViolations\":0,\"samples\":[]}"));
+
+			var sample = new MatchTokenSample(9, "frozen", "fact", "Multi1", 3, 4) { FootprintAnyVisible = true, Explored = true };
+			result = result with { Players = [player with { TokenAudit = new MatchTokenAudit(1, 0, 1, 1) { FrozenViolations = 1, Samples = [sample] } }] };
+			Assert.That(result.Serialize(), Does.Contain(
+				"\"samples\":[{\"tick\":9,\"kind\":\"frozen\",\"actorType\":\"fact\",\"owner\":\"Multi1\",\"cellX\":3,\"cellY\":4," +
+				"\"reportedCellVisible\":false,\"centerCellVisible\":null,\"anyOccupiedCellVisible\":null,\"footprintAnyVisible\":true," +
+				"\"frozenVisibleFlag\":null,\"actorCurrentlyVisible\":null,\"explored\":true,\"airborne\":null}]"));
 		}
 	}
 }

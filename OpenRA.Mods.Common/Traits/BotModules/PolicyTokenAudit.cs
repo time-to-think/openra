@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
 {
@@ -22,12 +23,16 @@ namespace OpenRA.Mods.Common.Traits
 	/// </summary>
 	public static class PolicyTokenAudit
 	{
+		const int MaxSamples = 20;
+
 		sealed class Counts
 		{
 			public int Observations;
 			public int EnemyTokens;
 			public int FrozenTokens;
-			public int Violations;
+			public int EnemyViolations;
+			public int FrozenViolations;
+			public readonly List<MatchTokenSample> Samples = [];
 		}
 
 		static readonly ConditionalWeakTable<Player, Counts> PerPlayer = [];
@@ -35,7 +40,14 @@ namespace OpenRA.Mods.Common.Traits
 		public static bool Enabled => PolicyTokens.Enabled && Environment.GetEnvironmentVariable("OPENRA_FOG_AUDIT") == "1";
 
 		public static MatchTokenAudit Result(Player player) =>
-			PerPlayer.TryGetValue(player, out var c) ? new MatchTokenAudit(c.Observations, c.EnemyTokens, c.FrozenTokens, c.Violations) : null;
+			PerPlayer.TryGetValue(player, out var c)
+				? new MatchTokenAudit(c.Observations, c.EnemyTokens, c.FrozenTokens, c.EnemyViolations + c.FrozenViolations)
+				{
+					EnemyViolations = c.EnemyViolations,
+					FrozenViolations = c.FrozenViolations,
+					Samples = c.Samples.ToArray()
+				}
+				: null;
 
 		internal static void Record(Player player, IEnumerable<Actor> enemies, FrozenToken[] frozen)
 		{
@@ -44,16 +56,47 @@ namespace OpenRA.Mods.Common.Traits
 			foreach (var enemy in enemies)
 			{
 				counts.EnemyTokens++;
-				if (!IsVisible(player, enemy))
-					counts.Violations++;
+				if (IsVisible(player, enemy))
+					continue;
+
+				counts.EnemyViolations++;
+				if (counts.Samples.Count < MaxSamples)
+					counts.Samples.Add(Sample(player, "enemy", enemy, player.FrozenActorLayer?.FromID(enemy.ActorID), enemy.Location));
 			}
 
 			foreach (var token in frozen)
 			{
 				counts.FrozenTokens++;
-				if (!IsRemembered(player, token))
-					counts.Violations++;
+				if (IsRemembered(player, token))
+					continue;
+
+				counts.FrozenViolations++;
+				var fa = player.FrozenActorLayer?.FromID(token.Id);
+				if (counts.Samples.Count < MaxSamples)
+					counts.Samples.Add(Sample(player, "frozen", fa?.Actor, fa, new CPos(token.CellX, token.CellY), token.Type, token.Owner));
 			}
+		}
+
+		// Records every visibility input of a failed token so definition mismatches can be classified.
+		static MatchTokenSample Sample(Player player, string kind, Actor actor, FrozenActor fa, CPos cell,
+			string type = null, string owner = null)
+		{
+			var shroud = player.Shroud;
+			var map = player.World.Map;
+			var live = actor != null && actor.IsInWorld && !actor.IsDead && actor.OccupiesSpace != null ? actor : null;
+			var center = live?.CenterPosition ?? fa?.CenterPosition;
+			return new MatchTokenSample(player.World.WorldTick, kind, type ?? actor?.Info.Name ?? fa?.Info.Name,
+				owner ?? actor?.Owner.PlayerReference.Name, cell.X, cell.Y)
+			{
+				ReportedCellVisible = shroud.IsVisible(cell),
+				CenterCellVisible = center is WPos c ? shroud.IsVisible(map.CellContaining(c)) : null,
+				AnyOccupiedCellVisible = live?.OccupiesSpace.OccupiedCells().Any(o => shroud.IsVisible(o.Cell)),
+				FootprintAnyVisible = fa?.Footprint.Any(shroud.IsVisible),
+				FrozenVisibleFlag = fa?.Visible,
+				ActorCurrentlyVisible = live != null ? IsVisible(player, live) : null,
+				Explored = shroud.IsExplored(cell),
+				Airborne = live != null ? map.DistanceAboveTerrain(live.CenterPosition).Length > 0 : null
+			};
 		}
 
 		static bool IsVisible(Player player, Actor actor)

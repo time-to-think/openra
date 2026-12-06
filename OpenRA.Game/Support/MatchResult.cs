@@ -23,7 +23,25 @@ namespace OpenRA
 	public sealed record MatchFogAudit(int Orders, int ActorTargets, int TerrainTargets, int Violations, IReadOnlyList<MatchFogViolation> Samples);
 
 	/// <summary>Counts of enemy and frozen observation tokens re-checked against the player's fog, and those that failed the check.</summary>
-	public sealed record MatchTokenAudit(int Observations, int EnemyTokens, int FrozenTokens, int Violations);
+	public sealed record MatchTokenAudit(int Observations, int EnemyTokens, int FrozenTokens, int Violations)
+	{
+		public int EnemyViolations { get; init; }
+		public int FrozenViolations { get; init; }
+		public IReadOnlyList<MatchTokenSample> Samples { get; init; } = [];
+	}
+
+	/// <summary>Visibility inputs of one failed token check; null where the input does not apply.</summary>
+	public sealed record MatchTokenSample(int Tick, string Kind, string ActorType, string Owner, int CellX, int CellY)
+	{
+		public bool ReportedCellVisible { get; init; }
+		public bool? CenterCellVisible { get; init; }
+		public bool? AnyOccupiedCellVisible { get; init; }
+		public bool? FootprintAnyVisible { get; init; }
+		public bool? FrozenVisibleFlag { get; init; }
+		public bool? ActorCurrentlyVisible { get; init; }
+		public bool Explored { get; init; }
+		public bool? Airborne { get; init; }
+	}
 
 	/// <summary>Evaluation-only per-player statistics, implemented by a player actor trait.</summary>
 	public interface IScriptedMatchStatistics
