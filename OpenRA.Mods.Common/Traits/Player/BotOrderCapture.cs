@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Serialization;
 
 namespace OpenRA.Mods.Common.Traits
@@ -24,6 +25,10 @@ namespace OpenRA.Mods.Common.Traits
 
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public BotOrderBlocker Blocker { get; init; }
+
+		// Set when a relay bot issued the order itself instead of withholding it.
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public bool? Passthrough { get; init; }
 
 		public static BotOrderEntry From(Order order, int tick, Func<WPos, CPos> cellContaining)
 		{
@@ -67,6 +72,7 @@ namespace OpenRA.Mods.Common.Traits
 		readonly BotOrderJudge judge;
 		readonly List<BotOrderEntry> shadow;
 		List<BotOrderEntry> relay;
+		HashSet<string> passthrough = [];
 
 		BotOrderCapture(Player player, bool shadow)
 		{
@@ -84,6 +90,10 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			var capture = bot.OrderCapture ??= new BotOrderCapture(player, false);
 			capture.relay ??= [];
+
+			// Diagnostic: order strings a relay bot still issues to the world, as a comma-separated list.
+			var names = Environment.GetEnvironmentVariable("OPENRA_RELAY_PASSTHROUGH") ?? "";
+			capture.passthrough = names.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
 			return capture;
 		}
 
@@ -94,9 +104,14 @@ namespace OpenRA.Mods.Common.Traits
 				return;
 
 			var entry = judge.Judge(BotOrderEntry.From(order, world.WorldTick, world.Map.CellContaining), order);
+			if (relay != null && IsPassthrough(order))
+				entry = entry with { Passthrough = true };
+
 			shadow?.Add(entry);
 			relay?.Add(entry);
 		}
+
+		public bool IsPassthrough(Order order) => passthrough.Contains(order.OrderString);
 
 		public BotOrderEntry[] DrainShadow() => Drain(shadow);
 

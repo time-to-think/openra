@@ -90,7 +90,7 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			FogAudit?.Record(order);
 			OrderCapture?.Record(order);
-			if (!WithholdOrders)
+			if (!WithholdOrders || OrderCapture.IsPassthrough(order))
 				orders.Enqueue(order);
 		}
 
