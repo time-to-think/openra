@@ -30,7 +30,7 @@ namespace OpenRA.Mods.Common.Traits
 
 		/// <summary>
 		/// The visibility definition shared by enemy tokens and the grid: the first currently visible occupied cell,
-		/// or the ground-projected cell of actors without occupied cells (aircraft) if it is visible.
+		/// or the ground-projected cell of actors without occupied cells (aircraft) if both it and the actor position are visible.
 		/// </summary>
 		public static CPos? VisibleCell(Player player, Actor actor)
 		{
@@ -42,7 +42,8 @@ namespace OpenRA.Mods.Common.Traits
 			if (cells.Length == 0)
 			{
 				var ground = GroundCell(player.World.Map, actor.CenterPosition);
-				return shroud.IsVisible(ground) ? ground : null;
+				// Airborne actors also need their actual position visible, matching the token audit.
+				return shroud.IsVisible(ground) && shroud.IsVisible(actor.CenterPosition) ? ground : null;
 			}
 
 			foreach (var (cell, _) in cells)
