@@ -146,7 +146,7 @@ The snapshot is taken during the policy bot's trait tick, after actor activity t
 {"kind":"action","version":1,"episode":1,"tick":2,"orders":[{"actor":5,"action":"move","x":10,"y":12}]}
 ```
 
-The action header echoes the observation version, episode and tick. Send an empty `orders` array to leave all units on their current orders. A single action can contain up to 64 orders and 65,536 bytes before the terminating newline.
+The action header echoes the observation version, episode and tick. Send an empty `orders` array to leave all units on their current orders. A single action can contain up to 512 orders and 65,536 bytes before the terminating newline.
 
 | Action | Fields besides `actor` | Effect |
 | --- | --- | --- |
