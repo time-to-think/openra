@@ -31,7 +31,7 @@ namespace OpenRA
 		[Desc("Automatically start playing the given map.")]
 		public string Map;
 
-		[Desc("Assign bots using comma-separated slot:type pairs.")]
+		[Desc("Assign bots using comma-separated slot:type[:faction] entries. A faction overrides the slot's faction, even when the map locks it.")]
 		public string Bots;
 
 		[Desc("Start as an observer.")]

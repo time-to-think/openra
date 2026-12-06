@@ -85,7 +85,7 @@ namespace OpenRA.Mods.Common.MapGenerator
 					Name = name,
 					Playable = true,
 					Required = !optionalSlots,
-					LockFaction = !optionalSlots,
+					LockFaction = true,
 					Faction = "soviet",
 					HomeLocation = Spawns[i],
 					Enemies = Enumerable.Range(0, Spawns.Length).Where(j => j != i).Select(j => $"Multi{j}").ToImmutableArray()

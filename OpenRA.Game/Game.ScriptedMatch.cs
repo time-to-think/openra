@@ -64,7 +64,7 @@ namespace OpenRA
 			var orders = ScriptedLobby.BuildOrders(launch, 0,
 				map.Players.Players.Values.Where(p => p.Playable && p.AllowBots).Select(p => p.Name),
 				map.PlayerActorInfo.TraitInfos<Traits.IBotInfo>().Select(b => b.Type),
-				map.WorldActorInfo.TraitInfos<Traits.FactionInfo>().Where(f => f.Selectable).Select(f => f.InternalName));
+				map.WorldActorInfo.TraitInfos<Traits.FactionInfo>().Select(f => f.InternalName));
 
 			scriptedMatch = new ScriptedMatch(launch, map.Uid, orders);
 			StartScriptedEpisode();
