@@ -22,6 +22,9 @@ namespace OpenRA
 	/// <summary>Counts of bot orders that target enemies or terrain, and those that used information hidden by the fog.</summary>
 	public sealed record MatchFogAudit(int Orders, int ActorTargets, int TerrainTargets, int Violations, IReadOnlyList<MatchFogViolation> Samples);
 
+	/// <summary>Counts of enemy and frozen observation tokens re-checked against the player's fog, and those that failed the check.</summary>
+	public sealed record MatchTokenAudit(int Observations, int EnemyTokens, int FrozenTokens, int Violations);
+
 	/// <summary>Evaluation-only per-player statistics, implemented by a player actor trait.</summary>
 	public interface IScriptedMatchStatistics
 	{
@@ -33,6 +36,7 @@ namespace OpenRA
 		IReadOnlyList<string> Pending { get; }
 		int? FirstEnemyBuildingDamageTick { get; }
 		MatchFogAudit FogAudit { get; }
+		MatchTokenAudit TokenAudit { get; }
 	}
 
 	public sealed record MatchPlayerResult(string Slot, string BotType, string Faction, string Outcome)
@@ -47,6 +51,9 @@ namespace OpenRA
 
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public MatchFogAudit FogAudit { get; init; }
+
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public MatchTokenAudit TokenAudit { get; init; }
 	}
 
 	public sealed record MatchResult(string Map, int Seed, MatchPlayerResult[] Players, string EndReason,

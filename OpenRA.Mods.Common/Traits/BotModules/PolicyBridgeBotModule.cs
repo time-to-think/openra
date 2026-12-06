@@ -18,6 +18,9 @@ namespace OpenRA.Mods.Common.Traits
 	[TraitLocation(SystemActors.Player)]
 	public sealed class PolicyBridgeBotModuleInfo : ConditionalTraitInfo
 	{
+		[Desc("Withhold every order the modular bot queues and deliver it to the policy in the botOrders field of observations instead.")]
+		public readonly bool RelayBotOrders = false;
+
 		public override object Create(ActorInitializer init) { return new PolicyBridgeBotModule(this); }
 	}
 
@@ -33,6 +36,14 @@ namespace OpenRA.Mods.Common.Traits
 			var player = bot.Player;
 			if (IsTraitDisabled || player.World.IsReplay)
 				return;
+
+			if (Info.RelayBotOrders && bot is ModularBot modular)
+			{
+				modular.WithholdOrders = true;
+				var capture = BotOrderCapture.EnableRelay(modular, player);
+				exchange = new PolicyExchange(player, true, player.World.IssueOrder, capture.DrainRelay);
+				return;
+			}
 
 			exchange = new PolicyExchange(player, true, player.World.IssueOrder);
 		}

@@ -11,7 +11,7 @@
 
 namespace OpenRA.Mods.Common.UtilityCommands
 {
-	/// <summary>Duel map bot variants of the RA normal bot, restricted to ground or infantry-centric production.</summary>
+	/// <summary>Duel map bot variants of the RA normal and rush bots: restricted production, fog-filtered targeting, and policy relays.</summary>
 	static class LeagueMapBotRules
 	{
 		// Player trait overrides appended to the Player section of duel map rules.
@@ -36,6 +36,27 @@ namespace OpenRA.Mods.Common.UtilityCommands
 	ModularBot@DuelHybridSquad:
 		Name: bot-duel-h-squad
 		Type: h-squad
+	ModularBot@DuelNormalFogStock:
+		Name: bot-duel-normal-fog
+		Type: normal-fog
+	ModularBot@DuelRushFog:
+		Name: bot-duel-rush-fog
+		Type: rush-fog
+	ModularBot@DuelNormalFogRelay:
+		Name: bot-duel-normal-fog-relay
+		Type: normal-fog-relay
+	ModularBot@DuelRushFogRelay:
+		Name: bot-duel-rush-fog-relay
+		Type: rush-fog-relay
+	GrantConditionOnBotOwner@normal:
+		Condition: enable-normal-ai
+		Bots: normal, normal-fog, normal-fog-relay
+	GrantConditionOnBotOwner@rush:
+		Condition: enable-rush-ai
+		Bots: rush, rush-fog, rush-fog-relay
+	GrantConditionOnBotOwner@duel-relay:
+		Condition: duel-relay
+		Bots: normal-fog-relay, rush-fog-relay
 	GrantConditionOnBotOwner@duel-normal:
 		Condition: enable-normal-ai
 		Bots: n-full, n-ground, n-inf, n-ground-fog, h-hybrid, h-base
@@ -44,7 +65,7 @@ namespace OpenRA.Mods.Common.UtilityCommands
 		Bots: n-ground, n-ground-fog, h-hybrid, h-base
 	GrantConditionOnBotOwner@duel-fog:
 		Condition: duel-fog-ai
-		Bots: n-ground-fog, h-hybrid, h-base, h-squad
+		Bots: n-ground-fog, h-hybrid, h-base, h-squad, normal-fog, rush-fog, normal-fog-relay, rush-fog-relay
 	GrantConditionOnBotOwner@duel-bridge:
 		Condition: duel-bridge
 		Bots: h-hybrid, h-base, h-squad
@@ -58,6 +79,9 @@ namespace OpenRA.Mods.Common.UtilityCommands
 		RequiresCondition: duel-fog-ai
 	PolicyBridgeBotModule:
 		RequiresCondition: duel-bridge
+	PolicyBridgeBotModule@relay:
+		RequiresCondition: duel-relay
+		RelayBotOrders: true
 	SquadManagerBotModule@normal:
 		RequiresCondition: enable-normal-ai && !duel-no-squad || duel-squad-only
 	GrantConditionOnBotOwner@duel-inf:
@@ -164,6 +188,8 @@ namespace OpenRA.Mods.Common.UtilityCommands
 
 		public const string Messages = "bot-duel-n-full = Normal (full)\nbot-duel-n-ground = Normal (ground)\nbot-duel-n-inf = Normal (infantry)\n" +
 			"bot-duel-n-ground-fog = Normal (ground, fog)\nbot-duel-h-hybrid = Hybrid (policy production)\n" +
-			"bot-duel-h-base = Hybrid (policy army)\nbot-duel-h-squad = Hybrid (native squads only)\n";
+			"bot-duel-h-base = Hybrid (policy army)\nbot-duel-h-squad = Hybrid (native squads only)\n" +
+			"bot-duel-normal-fog = Normal (fog)\nbot-duel-rush-fog = Rush (fog)\n" +
+			"bot-duel-normal-fog-relay = Normal (fog, policy relay)\nbot-duel-rush-fog-relay = Rush (fog, policy relay)\n";
 	}
 }

@@ -22,15 +22,17 @@ namespace OpenRA.Mods.Common.Traits
 		readonly Player player;
 		readonly PolicyEconomy economy;
 		readonly Action<Order> issue;
+		readonly Func<BotOrderEntry[]> botOrders;
 		PolicyConnection connection;
 		RejectedPolicyOrder[] rejectedOrders = [];
 		int interval;
 		bool failed;
 
-		public PolicyExchange(Player player, bool enableEconomy, Action<Order> issue)
+		public PolicyExchange(Player player, bool enableEconomy, Action<Order> issue, Func<BotOrderEntry[]> botOrders = null)
 		{
 			this.player = player;
 			this.issue = issue;
+			this.botOrders = botOrders;
 			if (enableEconomy)
 				economy = new PolicyEconomy(player);
 
@@ -57,7 +59,7 @@ namespace OpenRA.Mods.Common.Traits
 					return;
 
 				var actors = PolicyObservation.FindActors(player);
-				var observation = PolicyObservation.Create(player, connection.Episode, actors, rejectedOrders, economy);
+				var observation = PolicyObservation.Create(player, connection.Episode, actors, rejectedOrders, economy, botOrders?.Invoke());
 				var orders = connection.Exchange(observation, tick);
 				rejectedOrders = PolicyOrders.Apply(player, issue, actors, orders, economy);
 			}
@@ -82,7 +84,7 @@ namespace OpenRA.Mods.Common.Traits
 			{
 				connection ??= Begin();
 				var finalObservation = economy != null && reason != "error"
-					? PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), rejectedOrders, economy)
+					? PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), rejectedOrders, economy, botOrders?.Invoke())
 					: null;
 
 				connection.End(new EndFrame(

@@ -39,6 +39,7 @@ namespace OpenRA.Mods.Common.Traits
 		public IReadOnlyList<MatchProducedUnit> Started => started;
 		public IReadOnlyList<MatchProducedUnit> Cancelled => cancelled;
 		public MatchFogAudit FogAudit => self.TraitsImplementing<ModularBot>().Select(b => b.FogAudit?.Result()).FirstOrDefault(r => r != null);
+		public MatchTokenAudit TokenAudit => PolicyTokenAudit.Result(self.Owner);
 		public IReadOnlyList<string> Pending => OwnQueues().SelectMany(q => q.AllQueued()).Select(i => i.Item).ToArray();
 
 		public ScriptedMatchStatistics(Actor self)

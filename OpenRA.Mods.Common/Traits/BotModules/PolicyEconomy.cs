@@ -36,6 +36,21 @@ namespace OpenRA.Mods.Common.Traits
 				.ToArray();
 
 			var harvesterDeliveries = harvesters.Select(h => new { actor = h.ActorID, delivered = h.Harvester.DeliveredResources }).ToArray();
+			if (PolicyTokens.Enabled)
+			{
+				var power = player.PlayerActor.TraitOrDefault<PowerManager>();
+				return new
+				{
+					cash = wallet?.Cash ?? 0,
+					resources = wallet?.Resources ?? 0,
+					earned = wallet?.Earned ?? 0,
+					spent = wallet?.Spent ?? 0,
+					resourceCells,
+					queues,
+					harvesterDeliveries,
+					power = new { provided = power?.PowerProvided ?? 0, drained = power?.PowerDrained ?? 0 }
+				};
+			}
 
 			return new
 			{
@@ -60,17 +75,16 @@ namespace OpenRA.Mods.Common.Traits
 			var placementCells = canPlace ? World.Map.AllCells
 				.Where(c => CanPlace(building, footprint, c)).Select(CellView).ToArray() : [];
 
-			return new
-			{
-				actor = queue.Actor.ActorID,
-				type = queue.Info.Type,
-				buildable = queue.BuildableItems().Where(i => CanProduce(queue, i, wallet))
-					.Select(i => i.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray(),
-				current = current?.Item,
-				ready,
-				placementCells
-			};
+			var buildable = queue.BuildableItems().Where(i => CanProduce(queue, i, wallet))
+				.Select(i => i.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+			if (PolicyTokens.Enabled)
+				return new { actor = queue.Actor.ActorID, type = queue.Info.Type, buildable, current = current?.Item, ready, placementCells, progress = Progress(current) };
+
+			return new { actor = queue.Actor.ActorID, type = queue.Info.Type, buildable, current = current?.Item, ready, placementCells };
 		}
+
+		static int Progress(ProductionItem item) =>
+			item == null || item.TotalTime <= 0 ? 0 : (item.TotalTime - item.RemainingTime) * 1000 / item.TotalTime;
 
 		public bool CanHarvest(Actor actor) =>
 			actor.Owner == player && actor.TraitOrDefault<Harvester>() is { IsTraitDisabled: false } &&

@@ -73,6 +73,7 @@ namespace OpenRA.Mods.Common.Traits
 			IsEnabled = true;
 			player = p;
 			FogAudit = BotFogAudit.Create(p);
+			OrderCapture = BotOrderCapture.Create(p);
 			tickModules = p.PlayerActor.TraitsImplementing<IBotTick>().ToArray();
 			attackResponseModules = p.PlayerActor.TraitsImplementing<IBotRespondToAttack>().ToArray();
 			foreach (var ibe in p.PlayerActor.TraitsImplementing<IBotEnabled>())
@@ -80,11 +81,17 @@ namespace OpenRA.Mods.Common.Traits
 		}
 
 		internal BotFogAudit FogAudit { get; private set; }
+		internal BotOrderCapture OrderCapture { get; set; }
+
+		// Set by a relay policy module: captured orders are delivered to the policy instead of the world.
+		internal bool WithholdOrders { get; set; }
 
 		void IBot.QueueOrder(Order order)
 		{
 			FogAudit?.Record(order);
-			orders.Enqueue(order);
+			OrderCapture?.Record(order);
+			if (!WithholdOrders)
+				orders.Enqueue(order);
 		}
 
 		void ITick.Tick(Actor self)

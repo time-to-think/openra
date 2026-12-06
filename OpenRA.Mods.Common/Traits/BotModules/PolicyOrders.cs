@@ -58,21 +58,21 @@ namespace OpenRA.Mods.Common.Traits
 					return null;
 
 				case "move":
-					if (!request.TryGetMoveCell(out var destination))
-						return "invalid-cell";
+				case "attack_move":
+					return MoveOrder(player, actor, request, out order);
 
-					var world = player.World;
-					if (!world.Map.Contains(destination))
-						return "invalid-cell";
+				case "deploy":
+					if (!CanDeploy(actor))
+						return "cannot-deploy";
 
-					var mobile = actor.TraitOrDefault<Mobile>();
-					var explored = player.Shroud.IsExplored(destination);
-					if (mobile == null || mobile.IsTraitDisabled || mobile.IsTraitPaused ||
-						(!explored && !mobile.Info.LocomotorInfo.MoveIntoShroud) ||
-						(explored && !mobile.CanEnterCell(destination, check: BlockedByActor.None)))
-						return "cannot-move";
+					order = new Order("DeployTransform", actor, false);
+					return null;
 
-					order = new Order("Move", actor, Target.FromCell(world, destination), false);
+				case "repair":
+					if (!CanRepair(player, actor))
+						return "cannot-repair";
+
+					order = new Order("RepairBuilding", player.PlayerActor, Target.FromActor(actor), false);
 					return null;
 
 				case "harvest" when economy != null:
@@ -94,6 +94,49 @@ namespace OpenRA.Mods.Common.Traits
 				default:
 					return "invalid-action";
 			}
+		}
+
+		public static bool CanMove(Mobile mobile) => mobile != null && !mobile.IsTraitDisabled && !mobile.IsTraitPaused;
+
+		public static bool CanDeploy(Actor actor) => actor.TraitsImplementing<Transforms>().Any(t => t.CanDeploy());
+
+		// Mirrors the checks of the native RepairBuilding order so that a listed repair action toggles repair on.
+		public static bool CanRepair(Player player, Actor actor) =>
+			actor.Owner == player && player.PlayerActor.TraitOrDefault<AllyRepair>() != null &&
+			actor.TraitOrDefault<RepairableBuilding>() is { IsTraitDisabled: false } repairable &&
+			!repairable.Repairers.Contains(player) && repairable.Repairers.Count < repairable.Info.RepairBonuses.Length - 1 &&
+			actor.TraitOrDefault<IHealth>() is IHealth health && health.HP < health.MaxHP;
+
+		static string MoveOrder(Player player, Actor actor, DuelPolicyOrder request, out Order order)
+		{
+			order = null;
+			var attackMove = request.Action == "attack_move";
+			if (!request.TryGetMoveCell(out var destination))
+				return "invalid-cell";
+
+			var world = player.World;
+			if (!world.Map.Contains(destination))
+				return "invalid-cell";
+
+			var mobile = actor.TraitOrDefault<Mobile>();
+			if (!CanMove(mobile))
+				return "cannot-move";
+
+			if (attackMove && (actor.TraitOrDefault<AttackMove>() == null ||
+				!actor.TraitsImplementing<AttackBase>().Any(a => !a.IsTraitDisabled && !a.IsTraitPaused)))
+				return "cannot-attack-move";
+
+			var explored = player.Shroud.IsExplored(destination);
+			var moveIntoShroud = attackMove ? actor.Trait<AttackMove>().Info.MoveIntoShroud : mobile.Info.LocomotorInfo.MoveIntoShroud;
+			if (!explored && !moveIntoShroud)
+				return "cannot-move";
+
+			// Token policies may pick any cell; the native order moves to the nearest reachable cell.
+			if (!PolicyTokens.Enabled && explored && !mobile.CanEnterCell(destination, check: BlockedByActor.None))
+				return "cannot-move";
+
+			order = new Order(attackMove ? "AttackMove" : "Move", actor, Target.FromCell(world, destination), false);
+			return null;
 		}
 	}
 }

@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Linq;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -27,11 +28,15 @@ namespace OpenRA.Mods.Common.Traits
 		Player player;
 		PolicyEconomy economy;
 		PolicyConnection connection;
+		BotOrderCapture capture;
+		bool captureResolved;
 		int interval;
 		bool failed;
 
 		string Slot => player.PlayerReference.Name;
-		string PortVariable => $"OPENRA_SHADOW_PORT_{Slot}";
+		string PortVariable => PortVariableFor(player);
+
+		internal static string PortVariableFor(Player player) => $"OPENRA_SHADOW_PORT_{player.PlayerReference.Name}";
 
 		void INotifyCreated.Created(Actor self)
 		{
@@ -68,7 +73,7 @@ namespace OpenRA.Mods.Common.Traits
 				if (tick % interval != 0)
 					return;
 
-				var observation = PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), [], economy);
+				var observation = PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), [], economy, BotOrders());
 				if (connection.Exchange(observation, tick).Length > 0)
 				{
 					failed = true;
@@ -79,6 +84,21 @@ namespace OpenRA.Mods.Common.Traits
 			{
 				Fail(e);
 			}
+		}
+
+		// In token mode every observation carries the orders the player's modular bot queued since the previous one.
+		BotOrderEntry[] BotOrders()
+		{
+			if (!PolicyTokens.Enabled)
+				return null;
+
+			if (!captureResolved)
+			{
+				captureResolved = true;
+				capture = player.PlayerActor.TraitsImplementing<ModularBot>().Select(b => b.OrderCapture).FirstOrDefault(c => c != null);
+			}
+
+			return capture?.DrainShadow() ?? [];
 		}
 
 		void INotifyActorDisposing.Disposing(Actor self) => Game.ScriptedMatchEnding -= EndEpisode;
@@ -96,7 +116,7 @@ namespace OpenRA.Mods.Common.Traits
 			{
 				connection ??= Begin();
 				var finalObservation = reason != "error"
-					? PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), [], economy)
+					? PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), [], economy, BotOrders())
 					: null;
 
 				connection.End(new PolicyExchange.EndFrame(

@@ -31,23 +31,73 @@ namespace OpenRA.Mods.Common.Traits
 			player.RelationshipWith(actor.Owner) == PlayerRelationship.Enemy &&
 			player.Shroud.IsVisible(actor.CenterPosition) && actor.CanBeViewedByPlayer(player);
 
-		public static object Create(Player player, int episode, Dictionary<uint, Actor> actors, RejectedPolicyOrder[] rejectedOrders, PolicyEconomy economy)
+		public static object Create(Player player, int episode, Dictionary<uint, Actor> actors, RejectedPolicyOrder[] rejectedOrders,
+			PolicyEconomy economy, BotOrderEntry[] botOrders = null)
 		{
 			var world = player.World;
 			var bounds = world.Map.Bounds;
+			var tokens = PolicyTokens.Enabled;
+			var frozen = tokens ? PolicyTokens.Frozen(player) : null;
+			if (tokens && PolicyTokenAudit.Enabled)
+				PolicyTokenAudit.Record(player, actors.Values.Where(a => a.Owner != player), frozen);
+
 			return new Observation(
 				"observation", DuelPolicyProtocol.Version, player.PlayerReference.Name, episode, world.WorldTick,
 				new { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom },
-				actors.Values.Select(a => ActorView(player, a, economy)).ToArray(),
-				world.Effects.OfType<Bullet>().Where(b => player.Shroud.IsVisible(b.Position)).Select(b => ProjectileView(player, b)).ToArray(),
+				actors.Values.Select(a => tokens ? TokenView(player, a, economy) : ActorView(player, a, economy)).ToArray(),
+				tokens ? [] : world.Effects.OfType<Bullet>().Where(b => player.Shroud.IsVisible(b.Position)).Select(b => ProjectileView(player, b)).ToArray(),
 				rejectedOrders,
-				economy?.CreateView(actors.Values));
+				economy?.CreateView(actors.Values))
+			{
+				Frozen = frozen,
+				Grid = tokens ? PolicyTokens.Grid(player) : null,
+				BotOrders = botOrders
+			};
 		}
 
 		sealed record Observation(
 			string Kind, int Version, string Slot, int Episode, int Tick, object Map, object[] Actors,
 			object[] Projectiles, RejectedPolicyOrder[] RejectedOrders,
-			[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object Economy);
+			[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object Economy)
+		{
+			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+			public FrozenToken[] Frozen { get; init; }
+
+			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+			public GridView Grid { get; init; }
+
+			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+			public BotOrderEntry[] BotOrders { get; init; }
+		}
+
+		static object TokenView(Player player, Actor actor, PolicyEconomy economy)
+		{
+			var health = actor.Trait<Health>();
+			var own = actor.Owner == player;
+			var mobile = actor.TraitOrDefault<Mobile>();
+			var position = actor.CenterPosition;
+			var cell = actor.Location;
+			return new
+			{
+				id = actor.ActorID,
+				type = actor.Info.Name,
+				own,
+				owner = actor.Owner.PlayerReference.Name,
+				position.X,
+				position.Y,
+				position.Z,
+				cellX = cell.X,
+				cellY = cell.Y,
+				hp = health.HP,
+				maxHp = health.MaxHP,
+				facing = actor.TraitOrDefault<IFacing>()?.Facing.Angle,
+				idle = own ? actor.IsIdle : (bool?)null,
+				speed = own ? mobile?.MovementSpeedForCell(cell) : null,
+				legalActions = own ? LegalActions(player, actor, mobile, economy, true) : null,
+				activity = own ? PolicyTokens.Activity(actor) : null,
+				cargo = own ? PolicyTokens.Cargo(actor) : null
+			};
+		}
 
 		static object ActorView(Player player, Actor actor, PolicyEconomy economy)
 		{
@@ -72,7 +122,7 @@ namespace OpenRA.Mods.Common.Traits
 				facing = actor.TraitOrDefault<IFacing>()?.Facing.Angle,
 				idle = own ? actor.IsIdle : (bool?)null,
 				speed = own ? mobile?.MovementSpeedForCell(cell) : null,
-				legalActions = own ? LegalActions(actor, mobile, economy) : null,
+				legalActions = own ? LegalActions(player, actor, mobile, economy, false) : null,
 				terrain = own && mobile != null ? TerrainView(player, mobile, cell) : null,
 				weapons = actor.TraitsImplementing<Armament>().Select(a => WeaponView(a, own)).ToArray()
 			};
@@ -85,17 +135,28 @@ namespace OpenRA.Mods.Common.Traits
 				cell => shroud.IsExplored(cell) && shroud.IsVisible(cell), mobile.CanExistInCell);
 		}
 
-		static List<string> LegalActions(Actor actor, Mobile mobile, PolicyEconomy economy)
+		static List<string> LegalActions(Player player, Actor actor, Mobile mobile, PolicyEconomy economy, bool tokens)
 		{
 			var actions = new List<string>(4) { "noop", "stop" };
-			if (mobile != null && !mobile.IsTraitDisabled && !mobile.IsTraitPaused)
+			var canMove = PolicyOrders.CanMove(mobile);
+			if (canMove)
 				actions.Add("move");
 
 			if (actor.TraitsImplementing<AttackBase>().Any(a => !a.IsTraitDisabled && !a.IsTraitPaused))
+			{
 				actions.Add("attack");
+				if (tokens && canMove && actor.TraitOrDefault<AttackMove>() != null)
+					actions.Add("attack_move");
+			}
 
 			if (economy?.CanHarvest(actor) == true)
 				actions.Add("harvest");
+
+			if (tokens && PolicyOrders.CanDeploy(actor))
+				actions.Add("deploy");
+
+			if (tokens && PolicyOrders.CanRepair(player, actor))
+				actions.Add("repair");
 
 			return actions;
 		}

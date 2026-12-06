@@ -76,7 +76,7 @@ namespace OpenRA.Test
 			Assert.That(Invoke("Messages", true), Does.Contain("bot-duel-n-ground ="));
 		}
 
-		// Normal bot modules from mods/ra/rules/ai.yaml with their default conditions.
+		// Normal and rush bot modules from mods/ra/rules/ai.yaml with their default conditions.
 		static readonly (string Key, string Condition)[] NormalModules =
 		[
 			("ResourceMapBotModule", "enable-rush-ai || enable-normal-ai || enable-turtle-ai"),
@@ -88,6 +88,11 @@ namespace OpenRA.Test
 			("McvExpansionManagerBotModule@normal", "enable-normal-ai"),
 			("SquadManagerBotModule@normal", "enable-normal-ai"),
 			("UnitBuilderBotModule@normal", "enable-normal-ai"),
+			("HarvesterBotModule@rush-naval", "enable-rush-ai || enable-naval-ai"),
+			("BaseBuilderBotModule@rush", "enable-rush-ai"),
+			("McvExpansionManagerBotModule@rush", "enable-rush-ai"),
+			("SquadManagerBotModule@rush", "enable-rush-ai"),
+			("UnitBuilderBotModule@rush", "enable-rush-ai"),
 		];
 
 		static string[] EnabledModules(MiniYamlNode player, string botType)
@@ -145,6 +150,48 @@ namespace OpenRA.Test
 			Assert.That(defined, Is.SupersetOf(types));
 			foreach (var type in types)
 				Assert.That(Invoke("Messages", true), Does.Contain($"bot-duel-{type} ="));
+		}
+
+		static readonly string[] StockShared =
+		[
+			"BuildingRepairBotModule", "PowerDownBotModule", "ResourceMapBotModule", "SupportPowerBotModule"
+		];
+
+		static readonly string[] StockNormal =
+		[
+			"BaseBuilderBotModule@normal", "HarvesterBotModule@normal-turtle", "McvExpansionManagerBotModule@normal",
+			"SquadManagerBotModule@normal", "UnitBuilderBotModule@normal"
+		];
+
+		static readonly string[] StockRush =
+		[
+			"BaseBuilderBotModule@rush", "HarvesterBotModule@rush-naval", "McvExpansionManagerBotModule@rush",
+			"SquadManagerBotModule@rush", "UnitBuilderBotModule@rush"
+		];
+
+		[TestCase("normal-fog", false)]
+		[TestCase("normal-fog-relay", false)]
+		[TestCase("rush-fog", true)]
+		[TestCase("rush-fog-relay", true)]
+		public void FogVariantsKeepStockModules(string botType, bool rush)
+		{
+			var player = Player(true);
+			var expected = StockShared.Concat(rush ? StockRush : StockNormal).Append("BotVisibleTargetsOnly");
+			if (botType.EndsWith("-relay", StringComparison.Ordinal))
+				expected = expected.Append("PolicyBridgeBotModule@relay");
+
+			Assert.That(EnabledModules(player, botType), Is.EquivalentTo(expected));
+			Assert.That(player.Value.Nodes.Where(n => n.Key.StartsWith("ModularBot@", StringComparison.Ordinal))
+				.Select(n => n.Value.NodeWithKey("Type").Value.Value), Does.Contain(botType));
+			Assert.That(Invoke("Messages", true), Does.Contain($"bot-duel-{botType} ="));
+		}
+
+		[Test]
+		public void RelayModuleWithholdsBotOrders()
+		{
+			var relay = Trait(Player(true), "PolicyBridgeBotModule@relay");
+			Assert.That(relay.Value.NodeWithKey("RelayBotOrders").Value.Value, Is.EqualTo("true"));
+			Assert.That(EnabledModules(Player(true), "normal"), Is.EquivalentTo(StockShared.Concat(StockNormal)));
 		}
 
 		[Test]
