@@ -121,7 +121,8 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 
 		public bool IsTargetVisible =>
 			TargetActor != null &&
-			TargetActor.CanBeViewedByPlayer(Bot.Player);
+			TargetActor.CanBeViewedByPlayer(Bot.Player) &&
+			BotFog.Allows(SquadManager.FogFilter, "squad.target-visible", TargetActor, true);
 
 		public WPos CenterPosition()
 		{

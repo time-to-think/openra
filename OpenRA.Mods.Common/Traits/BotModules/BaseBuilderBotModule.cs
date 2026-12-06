@@ -329,7 +329,7 @@ namespace OpenRA.Mods.Common.Traits
 							.Count(a => a.Owner == player && Info.RefineryTypes.Contains(a.Info.Name));
 
 					var suitable = -world.FindActorsInCircle(conyard.CenterPosition, WDist.FromCells(Info.MaxBaseRadius))
-							.Count(a => a.Owner.RelationshipWith(player) == PlayerRelationship.Enemy && FogFilter?.Allows(a) != false) - refs;
+							.Count(a => a.Owner.RelationshipWith(player) == PlayerRelationship.Enemy && BotFog.Allows(FogFilter, "basebuilder.refinery-enemies", a)) - refs;
 
 					if (suitable > best)
 					{
@@ -450,7 +450,8 @@ namespace OpenRA.Mods.Common.Traits
 
 			// Player-wide production
 			if (!productions.Any())
-				productions = producer.World.ActorsWithTrait<Production>().Where(x => x.Actor.Owner != producer.Owner).Select(x => x.Trait);
+				productions = producer.World.ActorsWithTrait<Production>().Where(x => x.Actor.Owner != producer.Owner &&
+					BotFog.Allows(FogFilter, "basebuilder.locomotor-producers", x.Actor, true)).Select(x => x.Trait);
 
 			var produces = productions.SelectMany(p => p.Info.Produces).ToHashSet();
 			var locomotors = Array.Empty<Locomotor>();

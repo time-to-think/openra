@@ -188,7 +188,7 @@ namespace OpenRA.Mods.Common.Traits
 			var resourceCreatorLocs = world.FindActorsInCircle(world.Map.CenterOfCell(indice.IndiceCenter), WDist.FromCells(indiceResourceScanRadius))
 				.Where(a =>
 				{
-					if (a.Owner.RelationshipWith(player) == PlayerRelationship.Enemy && fogFilter?.Allows(a) != false)
+					if (a.Owner.RelationshipWith(player) == PlayerRelationship.Enemy && BotFog.Allows(fogFilter, "resourcemap.indice-threat", a))
 					{
 						if (Info.EnemyBaseBuildingTypes.Contains(a.Info.Name))
 							highThreatEnemyCount++;

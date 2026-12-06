@@ -9,6 +9,8 @@
  */
 #endregion
 
+using System;
+using System.Collections.Generic;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -24,10 +26,32 @@ namespace OpenRA.Mods.Common.Traits
 	{
 		readonly Player player;
 
+		// Audit counters keyed by callsite id; allocated only when the fog audit is enabled.
+		readonly SortedDictionary<string, BotFogCallsiteCount> callsites =
+			Environment.GetEnvironmentVariable("OPENRA_FOG_AUDIT") == "1" ? new(StringComparer.Ordinal) : null;
+
 		public BotVisibleTargetsOnly(BotVisibleTargetsOnlyInfo info, Player player)
 			: base(info)
 		{
 			this.player = player;
+		}
+
+		public Player Player => player;
+
+		public IReadOnlyDictionary<string, BotFogCallsiteCount> Callsites => callsites;
+
+		internal void Count(string callsite, bool removed)
+		{
+			if (callsites == null)
+				return;
+
+			if (!callsites.TryGetValue(callsite, out var count))
+				callsites[callsite] = count = new BotFogCallsiteCount();
+
+			if (removed)
+				count.HiddenRemoved++;
+			else
+				count.HiddenPassed++;
 		}
 
 		/// <summary>True unless the filter is enabled and the enemy actor is neither visible nor remembered.</summary>

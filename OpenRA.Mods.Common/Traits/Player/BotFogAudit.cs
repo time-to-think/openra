@@ -30,6 +30,7 @@ namespace OpenRA.Mods.Common.Traits
 		int actorTargets;
 		int terrainTargets;
 		int violations;
+		int hiddenActorTargets;
 
 		BotFogAudit(Player player)
 		{
@@ -39,7 +40,12 @@ namespace OpenRA.Mods.Common.Traits
 		public static BotFogAudit Create(Player player) =>
 			Environment.GetEnvironmentVariable("OPENRA_FOG_AUDIT") == "1" ? new BotFogAudit(player) : null;
 
-		public MatchFogAudit Result() => new(orders, actorTargets, terrainTargets, violations, samples.ToArray());
+		public MatchFogAudit Result() => new(orders, actorTargets, terrainTargets, violations, samples.ToArray())
+		{
+			HiddenActorTargets = hiddenActorTargets,
+			Callsites = (player.PlayerActor.TraitOrDefault<BotVisibleTargetsOnly>()?.Callsites ?? new Dictionary<string, BotFogCallsiteCount>())
+				.ToDictionary(c => c.Key, c => new MatchFogCallsite(c.Value.HiddenRemoved, c.Value.HiddenPassed)),
+		};
 
 		public void Record(Order order)
 		{
@@ -57,7 +63,10 @@ namespace OpenRA.Mods.Common.Traits
 
 				actorTargets++;
 				if (!BotVisibleTargetsOnly.IsKnownEnemyTarget(player, actor))
+				{
+					hiddenActorTargets++;
 					AddViolation(order, "actor", actor.OccupiesSpace != null ? actor.Location : world.Map.CellContaining(actor.CenterPosition), actor.Info.Name);
+				}
 			}
 			else if (target.Type == TargetType.Terrain)
 			{

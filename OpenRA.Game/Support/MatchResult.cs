@@ -20,7 +20,16 @@ namespace OpenRA
 	public sealed record MatchFogViolation(int Tick, string Order, string Kind, int[] Cell, string ActorType);
 
 	/// <summary>Counts of bot orders that target enemies or terrain, and those that used information hidden by the fog.</summary>
-	public sealed record MatchFogAudit(int Orders, int ActorTargets, int TerrainTargets, int Violations, IReadOnlyList<MatchFogViolation> Samples);
+	public sealed record MatchFogAudit(int Orders, int ActorTargets, int TerrainTargets, int Violations, IReadOnlyList<MatchFogViolation> Samples)
+	{
+		/// <summary>Orders whose target actor is an enemy the player neither sees nor remembers.</summary>
+		public int HiddenActorTargets { get; init; }
+
+		/// <summary>Hidden, non-frozen enemies each fog-filtered bot callsite removed or let through, by callsite id.</summary>
+		public IReadOnlyDictionary<string, MatchFogCallsite> Callsites { get; init; } = new Dictionary<string, MatchFogCallsite>();
+	}
+
+	public sealed record MatchFogCallsite(int HiddenRemoved, int HiddenPassed);
 
 	/// <summary>Counts of enemy and frozen observation tokens re-checked against the player's fog, and those that failed the check.</summary>
 	public sealed record MatchTokenAudit(int Observations, int EnemyTokens, int FrozenTokens, int Violations)

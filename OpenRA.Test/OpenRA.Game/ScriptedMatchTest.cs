@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using NUnit.Framework;
@@ -155,6 +156,26 @@ namespace OpenRA.Test
 			Assert.That(sample.GetProperty("cell")[1].GetInt32(), Is.EqualTo(12));
 			Assert.That(sample.GetProperty("actorType").GetString(), Is.EqualTo("fact"));
 			Assert.That(json.RootElement.GetProperty("players")[1].TryGetProperty("fogAudit", out _), Is.False);
+		}
+
+		[Test]
+		public void SerializesFogAuditCallsiteCounters()
+		{
+			var audited = new MatchPlayerResult("Multi0", "normal-fog", "soviet", "won")
+			{
+				FogAudit = new MatchFogAudit(40, 7, 12, 1, [])
+				{
+					HiddenActorTargets = 1,
+					Callsites = new Dictionary<string, MatchFogCallsite> { ["squad.enemy"] = new(5, 0) },
+				}
+			};
+			var result = new MatchResult("map", 2, [audited], "gameover", 50, 2, -5);
+			using var json = JsonDocument.Parse(result.Serialize());
+			var audit = json.RootElement.GetProperty("players")[0].GetProperty("fogAudit");
+			Assert.That(audit.GetProperty("hiddenActorTargets").GetInt32(), Is.EqualTo(1));
+			var callsite = audit.GetProperty("callsites").GetProperty("squad.enemy");
+			Assert.That(callsite.GetProperty("hiddenRemoved").GetInt32(), Is.EqualTo(5));
+			Assert.That(callsite.GetProperty("hiddenPassed").GetInt32(), Is.EqualTo(0));
 		}
 
 		[Test]

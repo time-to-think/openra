@@ -46,6 +46,7 @@ namespace OpenRA.Mods.Common.Traits
 		readonly Dictionary<string, SupportPowerDecision> powerDecisions = [];
 		readonly List<SupportPowerInstance> stalePowers = [];
 		SupportPowerManager supportPowerManager;
+		BotVisibleTargetsOnly fogFilter;
 
 		public SupportPowerBotModule(Actor self, SupportPowerBotModuleInfo info)
 			: base(info)
@@ -57,6 +58,7 @@ namespace OpenRA.Mods.Common.Traits
 		protected override void Created(Actor self)
 		{
 			supportPowerManager = self.Owner.PlayerActor.Trait<SupportPowerManager>();
+			fogFilter = self.Owner.PlayerActor.TraitOrDefault<BotVisibleTargetsOnly>();
 		}
 
 		protected override void TraitEnabled(Actor self)
@@ -152,7 +154,7 @@ namespace OpenRA.Mods.Common.Traits
 					// HACK: The AI code should not be messing with raw coordinate transformations
 					var wtl = world.Map.CenterOfCell(tl.ToCPos(map));
 					var wbr = world.Map.CenterOfCell(br.ToCPos(map));
-					var targets = world.ActorMap.ActorsInBox(wtl, wbr);
+					var targets = BotFog.VisibleOrFrozen(fogFilter, "supportpower.coarse", world.ActorMap.ActorsInBox(wtl, wbr), true);
 
 					var frozenTargets = player.FrozenActorLayer != null ? player.FrozenActorLayer.FrozenActorsInRegion(region) : [];
 					var consideredAttractiveness = powerDecision.GetAttractiveness(targets, player) + powerDecision.GetAttractiveness(frozenTargets, player);
@@ -197,7 +199,8 @@ namespace OpenRA.Mods.Common.Traits
 					var y = checkPos.Y + j;
 					var pos = world.Map.CenterOfCell(new CPos(x, y));
 					var consideredAttractiveness = 0;
-					consideredAttractiveness += powerDecision.GetAttractiveness(pos, player);
+					consideredAttractiveness += powerDecision.GetAttractiveness(pos, player,
+						actors => BotFog.VisibleOrFrozen(fogFilter, "supportpower.fine", actors, true));
 
 					if (consideredAttractiveness <= bestAttractiveness || consideredAttractiveness < powerDecision.MinimumAttractiveness)
 						continue;

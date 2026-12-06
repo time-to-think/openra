@@ -407,7 +407,7 @@ namespace OpenRA.Mods.Common.Traits
 				var originCell = new CPos(bin.X * cellRadius + cellRadius / 2, bin.Y * cellRadius + cellRadius / 2);
 				var origin = world.Map.CenterOfCell(originCell);
 				var threatActors = world.ActorMap.ActorsInBox(origin - vec, origin + vec)
-					.Where(u => !u.IsDead && actor.Owner.RelationshipWith(u.Owner) == PlayerRelationship.Enemy && fogFilter?.Allows(u) != false);
+					.Where(u => !u.IsDead && actor.Owner.RelationshipWith(u.Owner) == PlayerRelationship.Enemy && BotFog.Allows(fogFilter, "harvester.avoidance", u));
 
 				// For each actor in the threat radius, every cell we want to move is an extra cost than a threat-free area.
 				return threatActors.Count() * minCellCost * cellCostMultipler;

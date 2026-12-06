@@ -556,7 +556,7 @@ namespace OpenRA.Mods.Common.Traits
 					// Build near the closest enemy
 					var closestEnemy = world.ActorsHavingTrait<Targetable>()
 						.Where(a => !a.Disposed && a.IsInWorld && player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy &&
-							baseBuilder.FogFilter?.Allows(a) != false)
+							BotFog.Allows(baseBuilder.FogFilter, "basebuilder.defense-closest-enemy", a))
 						.ClosestToIgnoringPath(world.Map.CenterOfCell(baseCenter));
 
 					var targetCell = closestEnemy != null ? closestEnemy.Location : baseCenter;

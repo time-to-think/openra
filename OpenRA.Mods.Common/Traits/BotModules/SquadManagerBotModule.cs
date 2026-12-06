@@ -160,7 +160,7 @@ namespace OpenRA.Mods.Common.Traits
 		public bool IsPreferredEnemyUnit(Actor a)
 		{
 			if (a == null || a.IsDead || Player.RelationshipWith(a.Owner) != PlayerRelationship.Enemy || a.Info.HasTraitInfo<HuskInfo>() ||
-				FogFilter?.Allows(a) == false)
+				!BotFog.Allows(FogFilter, "squad.enemy", a))
 				return false;
 
 			var targetTypes = a.GetEnabledTargetTypes();
