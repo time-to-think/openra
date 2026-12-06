@@ -49,25 +49,27 @@ namespace OpenRA.Mods.Common.Traits
 				}
 				: null;
 
-		internal static void Record(Player player, IEnumerable<Actor> enemies, FrozenToken[] frozen)
+		internal static void Record(Player player, IEnumerable<(Actor Actor, CPos Cell)> enemies, FrozenToken[] frozen)
 		{
 			var counts = PerPlayer.GetValue(player, _ => new Counts());
 			counts.Observations++;
-			foreach (var enemy in enemies)
+			var exported = new HashSet<uint>();
+			foreach (var (enemy, cell) in enemies)
 			{
+				exported.Add(enemy.ActorID);
 				counts.EnemyTokens++;
-				if (IsVisible(player, enemy))
+				if (IsVisible(player, enemy) && player.Shroud.IsVisible(cell))
 					continue;
 
 				counts.EnemyViolations++;
 				if (counts.Samples.Count < MaxSamples)
-					counts.Samples.Add(Sample(player, "enemy", enemy, player.FrozenActorLayer?.FromID(enemy.ActorID), enemy.Location));
+					counts.Samples.Add(Sample(player, "enemy", enemy, player.FrozenActorLayer?.FromID(enemy.ActorID), cell));
 			}
 
 			foreach (var token in frozen)
 			{
 				counts.FrozenTokens++;
-				if (IsRemembered(player, token))
+				if (!exported.Contains(token.Id) && IsRemembered(player, token))
 					continue;
 
 				counts.FrozenViolations++;

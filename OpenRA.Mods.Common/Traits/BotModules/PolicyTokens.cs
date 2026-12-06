@@ -28,16 +28,42 @@ namespace OpenRA.Mods.Common.Traits
 
 		public static bool Enabled => Environment.GetEnvironmentVariable("OPENRA_POLICY_TOKENS") == "1";
 
-		/// <summary>Remembered enemy actors that are currently hidden under the fog.</summary>
-		public static FrozenToken[] Frozen(Player player)
+		/// <summary>
+		/// The visibility definition shared by enemy tokens and the grid: the first currently visible occupied cell,
+		/// or the ground-projected cell of actors without occupied cells (aircraft) if it is visible.
+		/// </summary>
+		public static CPos? VisibleCell(Player player, Actor actor)
+		{
+			if (!actor.IsInWorld || actor.OccupiesSpace == null || !actor.CanBeViewedByPlayer(player))
+				return null;
+
+			var shroud = player.Shroud;
+			var cells = actor.OccupiesSpace.OccupiedCells();
+			if (cells.Length == 0)
+			{
+				var ground = GroundCell(player.World.Map, actor.CenterPosition);
+				return shroud.IsVisible(ground) ? ground : null;
+			}
+
+			foreach (var (cell, _) in cells)
+				if (shroud.IsVisible(cell))
+					return cell;
+
+			return null;
+		}
+
+		public static CPos GroundCell(Map map, WPos position) => map.CellContaining(new WPos(position.X, position.Y, 0));
+
+		/// <summary>Remembered enemy actors with no currently visible footprint cell that are not exported as visible tokens.</summary>
+		public static FrozenToken[] Frozen(Player player, ISet<uint> visibleEnemies)
 		{
 			var layer = player.FrozenActorLayer;
 			if (layer == null)
 				return [];
 
 			var map = player.World.Map;
-			return layer.FrozenActorsInRegion(map.AllCells)
-				.Where(fa => IsRememberedEnemy(player, fa) && player.Shroud.IsExplored(fa.CenterPosition))
+			return layer.FrozenActorsInRegion(map.AllCells, false)
+				.Where(fa => IsRememberedEnemy(player, fa, visibleEnemies))
 				.OrderBy(fa => fa.ID)
 				.Select(fa =>
 				{
@@ -49,9 +75,11 @@ namespace OpenRA.Mods.Common.Traits
 				.ToArray();
 		}
 
-		static bool IsRememberedEnemy(Player player, FrozenActor fa) =>
-			fa.IsValid && fa.Visible && !fa.Hidden && !fa.Shrouded && !fa.Owner.NonCombatant &&
-			player.RelationshipWith(fa.Owner) == PlayerRelationship.Enemy;
+		// Evaluates the current shroud: the cached FrozenActor.Visible flag can lag by a tick at the fog edge.
+		static bool IsRememberedEnemy(Player player, FrozenActor fa, ISet<uint> visibleEnemies) =>
+			fa.IsValid && !fa.Hidden && !fa.Owner.NonCombatant && player.RelationshipWith(fa.Owner) == PlayerRelationship.Enemy &&
+			!visibleEnemies.Contains(fa.ID) && !fa.Footprint.Any(player.Shroud.IsVisible) &&
+			player.Shroud.IsExplored(fa.CenterPosition);
 
 		public static GridView Grid(Player player)
 		{

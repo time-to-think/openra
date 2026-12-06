@@ -29,7 +29,8 @@ namespace OpenRA.Mods.Common.Traits
 		public static bool IsVisibleEnemy(Player player, Actor actor) =>
 			actor.Owner != null && !actor.Owner.NonCombatant &&
 			player.RelationshipWith(actor.Owner) == PlayerRelationship.Enemy &&
-			player.Shroud.IsVisible(actor.CenterPosition) && actor.CanBeViewedByPlayer(player);
+			(PolicyTokens.Enabled ? PolicyTokens.VisibleCell(player, actor) != null
+				: player.Shroud.IsVisible(actor.CenterPosition) && actor.CanBeViewedByPlayer(player));
 
 		public static object Create(Player player, int episode, Dictionary<uint, Actor> actors, RejectedPolicyOrder[] rejectedOrders,
 			PolicyEconomy economy, BotOrderEntry[] botOrders = null)
@@ -37,11 +38,11 @@ namespace OpenRA.Mods.Common.Traits
 			var world = player.World;
 			var bounds = world.Map.Bounds;
 			var tokens = PolicyTokens.Enabled;
-			var frozen = tokens ? PolicyTokens.Frozen(player) : null;
-			if (tokens && PolicyTokenAudit.Enabled)
-				PolicyTokenAudit.Record(player, actors.Values.Where(a => a.Owner != player), frozen);
-
 			var enemies = tokens ? actors.Values.Where(a => a.Owner != player).ToArray() : null;
+			var frozen = tokens ? PolicyTokens.Frozen(player, enemies.Select(a => a.ActorID).ToHashSet()) : null;
+			if (tokens && PolicyTokenAudit.Enabled)
+				PolicyTokenAudit.Record(player, enemies.Select(a => (a, TokenCell(player, a))), frozen);
+
 			return new Observation(
 				"observation", DuelPolicyProtocol.Version, player.PlayerReference.Name, episode, world.WorldTick,
 				new { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom },
@@ -71,13 +72,17 @@ namespace OpenRA.Mods.Common.Traits
 			public BotOrderEntry[] BotOrders { get; init; }
 		}
 
+		// Enemy tokens report a currently visible occupied cell; own actors report their location.
+		static CPos TokenCell(Player player, Actor actor) =>
+			actor.Owner == player ? actor.Location : PolicyTokens.VisibleCell(player, actor) ?? actor.Location;
+
 		static object TokenView(Player player, Actor actor, PolicyEconomy economy, Actor[] enemies)
 		{
 			var health = actor.Trait<Health>();
 			var own = actor.Owner == player;
 			var mobile = actor.TraitOrDefault<Mobile>();
 			var position = actor.CenterPosition;
-			var cell = actor.Location;
+			var cell = TokenCell(player, actor);
 			var attackTargets = own && actor.TraitsImplementing<AttackBase>().Any(a => !a.IsTraitDisabled && !a.IsTraitPaused)
 				? PolicyOrders.AttackTargets(actor, enemies) : null;
 			return new
