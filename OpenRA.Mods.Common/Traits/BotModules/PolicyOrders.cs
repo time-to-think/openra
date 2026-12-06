@@ -38,7 +38,7 @@ namespace OpenRA.Mods.Common.Traits
 			return rejected.ToArray();
 		}
 
-		static string Validate(Player player, Dictionary<uint, Actor> observedActors, DuelPolicyOrder request, PolicyEconomy economy, out Order order)
+		internal static string Validate(Player player, Dictionary<uint, Actor> observedActors, DuelPolicyOrder request, PolicyEconomy economy, out Order order)
 		{
 			order = null;
 			if (economy != null && request?.Action is "produce" or "place")

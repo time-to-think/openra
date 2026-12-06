@@ -48,12 +48,21 @@ namespace OpenRA.Mods.Common.UtilityCommands
 	ModularBot@DuelRushFogRelay:
 		Name: bot-duel-rush-fog-relay
 		Type: rush-fog-relay
+	ModularBot@DuelNormalFogV1:
+		Name: bot-duel-normal-fog-v1
+		Type: normal-fog-v1
+	ModularBot@DuelRushFogV1:
+		Name: bot-duel-rush-fog-v1
+		Type: rush-fog-v1
 	GrantConditionOnBotOwner@normal:
 		Condition: enable-normal-ai
-		Bots: normal, normal-fog, normal-fog-relay
+		Bots: normal, normal-fog, normal-fog-relay, normal-fog-v1
 	GrantConditionOnBotOwner@rush:
 		Condition: enable-rush-ai
-		Bots: rush, rush-fog, rush-fog-relay
+		Bots: rush, rush-fog, rush-fog-relay, rush-fog-v1
+	GrantConditionOnBotOwner@duel-known:
+		Condition: duel-known-placement
+		Bots: normal-fog, rush-fog, normal-fog-relay, rush-fog-relay
 	GrantConditionOnBotOwner@duel-relay:
 		Condition: duel-relay
 		Bots: normal-fog-relay, rush-fog-relay
@@ -65,7 +74,7 @@ namespace OpenRA.Mods.Common.UtilityCommands
 		Bots: n-ground, n-ground-fog, h-hybrid, h-base
 	GrantConditionOnBotOwner@duel-fog:
 		Condition: duel-fog-ai
-		Bots: n-ground-fog, h-hybrid, h-base, h-squad, normal-fog, rush-fog, normal-fog-relay, rush-fog-relay
+		Bots: n-ground-fog, h-hybrid, h-base, h-squad, normal-fog, rush-fog, normal-fog-relay, rush-fog-relay, normal-fog-v1, rush-fog-v1
 	GrantConditionOnBotOwner@duel-bridge:
 		Condition: duel-bridge
 		Bots: h-hybrid, h-base, h-squad
@@ -77,6 +86,8 @@ namespace OpenRA.Mods.Common.UtilityCommands
 		Bots: h-squad
 	BotVisibleTargetsOnly:
 		RequiresCondition: duel-fog-ai
+	BotKnownPlacement:
+		RequiresCondition: duel-known-placement
 	PolicyBridgeBotModule:
 		RequiresCondition: duel-bridge
 	PolicyBridgeBotModule@relay:
@@ -190,6 +201,7 @@ namespace OpenRA.Mods.Common.UtilityCommands
 			"bot-duel-n-ground-fog = Normal (ground, fog)\nbot-duel-h-hybrid = Hybrid (policy production)\n" +
 			"bot-duel-h-base = Hybrid (policy army)\nbot-duel-h-squad = Hybrid (native squads only)\n" +
 			"bot-duel-normal-fog = Normal (fog)\nbot-duel-rush-fog = Rush (fog)\n" +
-			"bot-duel-normal-fog-relay = Normal (fog, policy relay)\nbot-duel-rush-fog-relay = Rush (fog, policy relay)\n";
+			"bot-duel-normal-fog-relay = Normal (fog, policy relay)\nbot-duel-rush-fog-relay = Rush (fog, policy relay)\n" +
+			"bot-duel-normal-fog-v1 = Normal (fog, v1)\nbot-duel-rush-fog-v1 = Rush (fog, v1)\n";
 	}
 }

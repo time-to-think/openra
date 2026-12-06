@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Text;
 using NUnit.Framework;
 using OpenRA.Mods.Common.Traits;
@@ -31,6 +32,15 @@ namespace OpenRA.Test
 		}
 
 		[Test]
+		public void MaskEncodesRowMajorBitsHighFirst()
+		{
+			// 3x3 with the first, fifth and last cells set: bits 1000 1000 1 -> 0x88, 0x80.
+			var mask = PolicyTokens.EncodeMask(3, 3, (x, y) => x == y);
+			Assert.That(Convert.FromBase64String(mask), Is.EqualTo((byte[])[0x88, 0x80]));
+			Assert.That(Convert.FromBase64String(PolicyTokens.EncodeMask(96, 96, (x, y) => false)), Has.Length.EqualTo(1152));
+		}
+
+		[Test]
 		public void BotOrderEntrySerializesTerrainAndInvalidTargets()
 		{
 			static CPos Cell(WPos p) => new(p.X / 1024, p.Y / 1024);
@@ -48,9 +58,9 @@ namespace OpenRA.Test
 
 			Assert.That(json, Is.EqualTo(
 				"[{\"tick\":40,\"order\":\"AttackMove\",\"subject\":null,\"queued\":true,\"targetType\":\"terrain\",\"targetActor\":null," +
-				"\"x\":5,\"y\":7,\"targetString\":\"x\",\"extraData\":3}," +
+				"\"x\":5,\"y\":7,\"targetString\":\"x\",\"extraData\":3,\"engineAccepts\":false,\"maskLegal\":false,\"reason\":null}," +
 				"{\"tick\":41,\"order\":\"Stop\",\"subject\":null,\"queued\":false,\"targetType\":\"invalid\",\"targetActor\":null," +
-				"\"x\":null,\"y\":null,\"targetString\":null,\"extraData\":0}]\n"));
+				"\"x\":null,\"y\":null,\"targetString\":null,\"extraData\":0,\"engineAccepts\":false,\"maskLegal\":false,\"reason\":null}]\n"));
 		}
 
 		[Test]
@@ -63,7 +73,7 @@ namespace OpenRA.Test
 			result = result with { Players = [player with { TokenAudit = new MatchTokenAudit(4, 12, 3, 0) }] };
 			Assert.That(result.Serialize(), Does.Contain(
 				"\"tokenAudit\":{\"observations\":4,\"enemyTokens\":12,\"frozenTokens\":3,\"violations\":0," +
-				"\"enemyViolations\":0,\"frozenViolations\":0,\"samples\":[]}"));
+				"\"enemyViolations\":0,\"frozenViolations\":0,\"placementBlockerOutsideKnowledge\":0,\"samples\":[]}"));
 
 			var sample = new MatchTokenSample(9, "frozen", "fact", "Multi1", 3, 4) { FootprintAnyVisible = true, Explored = true };
 			result = result with { Players = [player with { TokenAudit = new MatchTokenAudit(1, 0, 1, 1) { FrozenViolations = 1, Samples = [sample] } }] };

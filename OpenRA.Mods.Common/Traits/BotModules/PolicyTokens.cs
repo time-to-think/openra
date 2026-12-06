@@ -120,6 +120,23 @@ namespace OpenRA.Mods.Common.Traits
 			return bins;
 		}
 
+		/// <summary>Base64 of width*height bits, row-major with y outer, the first cell in the highest bit of each byte.</summary>
+		public static string EncodeMask(int width, int height, Func<int, int, bool> predicate)
+		{
+			var bytes = new byte[(width * height + 7) / 8];
+			for (var y = 0; y < height; y++)
+			{
+				for (var x = 0; x < width; x++)
+				{
+					var i = y * width + x;
+					if (predicate(x, y))
+						bytes[i >> 3] |= (byte)(0x80 >> (i & 7));
+				}
+			}
+
+			return Convert.ToBase64String(bytes);
+		}
+
 		public static string Activity(Actor actor) => actor.CurrentActivity?.GetType().Name;
 
 		public static int? Cargo(Actor actor) => actor.TraitOrDefault<Harvester>() == null ? null :

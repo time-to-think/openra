@@ -27,6 +27,7 @@ namespace OpenRA
 	{
 		public int EnemyViolations { get; init; }
 		public int FrozenViolations { get; init; }
+		public int PlacementBlockerOutsideKnowledge { get; init; }
 		public IReadOnlyList<MatchTokenSample> Samples { get; init; } = [];
 	}
 

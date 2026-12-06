@@ -11,12 +11,20 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace OpenRA.Mods.Common.Traits
 {
 	public sealed record BotOrderEntry(int Tick, string Order, uint? Subject, bool Queued, string TargetType,
 		uint? TargetActor, int? X, int? Y, string TargetString, uint ExtraData)
 	{
+		public bool EngineAccepts { get; init; }
+		public bool MaskLegal { get; init; }
+		public string Reason { get; init; }
+
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public BotOrderBlocker Blocker { get; init; }
+
 		public static BotOrderEntry From(Order order, int tick, Func<WPos, CPos> cellContaining)
 		{
 			var target = order.Target;
@@ -56,12 +64,14 @@ namespace OpenRA.Mods.Common.Traits
 	sealed class BotOrderCapture
 	{
 		readonly Player player;
+		readonly BotOrderJudge judge;
 		readonly List<BotOrderEntry> shadow;
 		List<BotOrderEntry> relay;
 
 		BotOrderCapture(Player player, bool shadow)
 		{
 			this.player = player;
+			judge = new BotOrderJudge(player);
 			if (shadow)
 				this.shadow = [];
 		}
@@ -83,7 +93,7 @@ namespace OpenRA.Mods.Common.Traits
 			if (world.IsGameOver || !Game.IsScriptedMatch(world))
 				return;
 
-			var entry = BotOrderEntry.From(order, world.WorldTick, world.Map.CellContaining);
+			var entry = judge.Judge(BotOrderEntry.From(order, world.WorldTick, world.Map.CellContaining), order);
 			shadow?.Add(entry);
 			relay?.Add(entry);
 		}

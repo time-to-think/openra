@@ -190,6 +190,7 @@ namespace OpenRA.Mods.Common.Traits
 		public Dictionary<string, int> BuildingsBeingProduced = [];
 		public IBotBaseExpansion[] BaseExpansionModules;
 		internal BotVisibleTargetsOnly FogFilter;
+		internal BotKnownPlacement KnownPlacement;
 		public ResourceMapBotModule ResourceMapModule;
 
 		readonly World world;
@@ -238,6 +239,7 @@ namespace OpenRA.Mods.Common.Traits
 			positionsUpdatedModules = self.Owner.PlayerActor.TraitsImplementing<IBotPositionsUpdated>().ToArray();
 			BaseExpansionModules = self.Owner.PlayerActor.TraitsImplementing<IBotBaseExpansion>().ToArray();
 			FogFilter = self.TraitOrDefault<BotVisibleTargetsOnly>();
+			KnownPlacement = self.TraitOrDefault<BotKnownPlacement>();
 
 			var i = 0;
 

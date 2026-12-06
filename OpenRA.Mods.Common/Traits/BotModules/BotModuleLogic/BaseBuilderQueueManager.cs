@@ -164,7 +164,7 @@ namespace OpenRA.Mods.Common.Traits
 					return false;
 
 				var item = ChooseBuildingToBuild(queue);
-				if (item == null)
+				if (item == null || BotKnownPlacement.Enabled(baseBuilder.KnownPlacement)?.CanStartProduction(queue, item) == false)
 					return false;
 
 				bot.QueueOrder(Order.StartProduction(queue.Actor, item.Name, 1));
@@ -524,8 +524,17 @@ namespace OpenRA.Mods.Common.Traits
 					vbi = variantActorInfo.TraitInfoOrDefault<BuildingInfo>();
 				}
 
+				var known = BotKnownPlacement.Enabled(baseBuilder.KnownPlacement);
 				foreach (var cell in cells)
 				{
+					if (known != null)
+					{
+						if (known.CanPlace(variantActorInfo, vbi, cell, distanceToBaseIsImportant))
+							return (cell, center, actorVariant);
+
+						continue;
+					}
+
 					if (!world.CanPlaceBuilding(cell, variantActorInfo, vbi, null))
 						continue;
 

@@ -32,6 +32,7 @@ namespace OpenRA.Mods.Common.Traits
 			public int FrozenTokens;
 			public int EnemyViolations;
 			public int FrozenViolations;
+			public int PlacementBlockerOutsideKnowledge;
 			public readonly List<MatchTokenSample> Samples = [];
 		}
 
@@ -45,9 +46,17 @@ namespace OpenRA.Mods.Common.Traits
 				{
 					EnemyViolations = c.EnemyViolations,
 					FrozenViolations = c.FrozenViolations,
+					PlacementBlockerOutsideKnowledge = c.PlacementBlockerOutsideKnowledge,
 					Samples = c.Samples.ToArray()
 				}
 				: null;
+
+		// A placement mask must never be blocked by an actor the player cannot see or remember.
+		internal static void RecordBlockerOutsideKnowledge(Player player)
+		{
+			if (Enabled)
+				PerPlayer.GetValue(player, _ => new Counts()).PlacementBlockerOutsideKnowledge++;
+		}
 
 		internal static void Record(Player player, IEnumerable<(Actor Actor, CPos Cell)> enemies, FrozenToken[] frozen)
 		{

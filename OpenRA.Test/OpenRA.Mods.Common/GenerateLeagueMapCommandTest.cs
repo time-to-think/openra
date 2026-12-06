@@ -173,10 +173,15 @@ namespace OpenRA.Test
 		[TestCase("normal-fog-relay", false)]
 		[TestCase("rush-fog", true)]
 		[TestCase("rush-fog-relay", true)]
+		[TestCase("normal-fog-v1", false)]
+		[TestCase("rush-fog-v1", true)]
 		public void FogVariantsKeepStockModules(string botType, bool rush)
 		{
 			var player = Player(true);
 			var expected = StockShared.Concat(rush ? StockRush : StockNormal).Append("BotVisibleTargetsOnly");
+			if (!botType.EndsWith("-v1", StringComparison.Ordinal))
+				expected = expected.Append("BotKnownPlacement");
+
 			if (botType.EndsWith("-relay", StringComparison.Ordinal))
 				expected = expected.Append("PolicyBridgeBotModule@relay");
 

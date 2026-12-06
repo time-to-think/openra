@@ -53,7 +53,8 @@ namespace OpenRA.Mods.Common.Traits
 			{
 				Frozen = frozen,
 				Grid = tokens ? PolicyTokens.Grid(player) : null,
-				BotOrders = botOrders
+				BotOrders = botOrders,
+				BotOrdersCount = botOrders?.Length
 			};
 		}
 
@@ -70,6 +71,9 @@ namespace OpenRA.Mods.Common.Traits
 
 			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 			public BotOrderEntry[] BotOrders { get; init; }
+
+			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+			public int? BotOrdersCount { get; init; }
 		}
 
 		// Enemy tokens report a currently visible occupied cell; own actors report their location.
