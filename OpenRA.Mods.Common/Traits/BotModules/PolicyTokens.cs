@@ -42,6 +42,7 @@ namespace OpenRA.Mods.Common.Traits
 			if (cells.Length == 0)
 			{
 				var ground = GroundCell(player.World.Map, actor.CenterPosition);
+
 				// Airborne actors also need their actual position visible, matching the token audit.
 				return shroud.IsVisible(ground) && shroud.IsVisible(actor.CenterPosition) ? ground : null;
 			}
