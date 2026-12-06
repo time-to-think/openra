@@ -35,7 +35,9 @@ namespace OpenRA.Mods.Common.Traits
 
 		public static bool IsKnownEnemyTarget(Player player, Actor actor)
 		{
-			if (player.Shroud.IsVisible(actor.CenterPosition) && actor.CanBeViewedByPlayer(player))
+			// Player and world actors have no position; they are never targets.
+			if (actor.IsInWorld && actor.OccupiesSpace != null &&
+				player.Shroud.IsVisible(actor.CenterPosition) && actor.CanBeViewedByPlayer(player))
 				return true;
 
 			var frozen = player.FrozenActorLayer?.FromID(actor.ActorID);
