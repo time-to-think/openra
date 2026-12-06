@@ -161,8 +161,18 @@ namespace OpenRA.Mods.Common.Traits
 				_ => null
 			};
 
+			// Squad orders have no subject and carry their units as grouped actors; the engine resolves them per actor.
+			if (order.Subject == null && action != "repair" && order.GroupedActors is { Length: > 0 } grouped)
+				return PolicyCommands.CombineGrouped(grouped.Where(a => a != null && !a.IsDead && a.IsInWorld && a.Owner == player)
+					.Select(a => Unit(order, action, a)));
+
+			return Unit(order, action, order.Subject);
+		}
+
+		(bool Engine, bool Mask, string Reason, BotOrderBlocker Blocker) Unit(Order order, string action, Actor orderSubject)
+		{
 			var target = order.Target;
-			var subject = action == "repair" ? (target.Type == TargetType.Actor ? target.Actor : null) : order.Subject;
+			var subject = action == "repair" ? (target.Type == TargetType.Actor ? target.Actor : null) : orderSubject;
 			if (subject == null || subject.IsDead || !subject.IsInWorld || subject.Owner != player)
 				return (false, false, "other", null);
 

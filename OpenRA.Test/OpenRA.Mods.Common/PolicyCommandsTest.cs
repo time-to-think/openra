@@ -61,6 +61,18 @@ namespace OpenRA.Test
 		}
 
 		[Test]
+		public void GroupedOrdersAreLegalWhenAnyActorIs()
+		{
+			var blocker = new BotOrderBlocker(3, "fact", true);
+			var legal = PolicyCommands.CombineGrouped([(false, false, "unexplored", blocker), (true, true, null, null)]);
+			Assert.That(legal, Is.EqualTo((true, true, (string)null, (BotOrderBlocker)null)));
+
+			var illegal = PolicyCommands.CombineGrouped([(true, false, "unexplored", blocker), (false, false, "other", null)]);
+			Assert.That(illegal, Is.EqualTo((true, false, "unexplored", blocker)));
+			Assert.That(PolicyCommands.CombineGrouped([]), Is.EqualTo((false, false, "other", (BotOrderBlocker)null)));
+		}
+
+		[Test]
 		public void SellMatchesTheBotModuleOrder()
 		{
 			var order = PolicyCommands.Sell(null);

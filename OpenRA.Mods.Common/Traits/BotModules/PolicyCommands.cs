@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Traits;
 
@@ -118,6 +119,18 @@ namespace OpenRA.Mods.Common.Traits
 
 			order = Support(player.World, player.PlayerActor, request.Item, cell);
 			return null;
+		}
+
+		/// <summary>Judges a grouped order: accepted or legal when any grouped actor is; otherwise the first actor's reason.</summary>
+		public static (bool Engine, bool Mask, string Reason, BotOrderBlocker Blocker) CombineGrouped(
+			IEnumerable<(bool Engine, bool Mask, string Reason, BotOrderBlocker Blocker)> judgements)
+		{
+			var all = judgements.ToArray();
+			if (all.Length == 0)
+				return (false, false, "other", null);
+
+			var engine = all.Any(j => j.Engine);
+			return all.Any(j => j.Mask) ? (engine, true, null, null) : (engine, false, all[0].Reason, all[0].Blocker);
 		}
 
 		public static object[] SupportPowersView(Player player) =>
