@@ -135,6 +135,29 @@ namespace OpenRA.Test
 		}
 
 		[Test]
+		public void SerializesFogAuditOnlyWhenPresent()
+		{
+			var audited = new MatchPlayerResult("Multi0", "n-ground", "soviet", "won")
+			{
+				FogAudit = new MatchFogAudit(40, 7, 12, 1, [new(300, "AttackMove", "terrain", [10, 12], "fact")])
+			};
+			var result = new MatchResult("map", 2, [audited, new("Multi1", "h-squad", "soviet", "lost")], "gameover", 50, 2, -5);
+			using var json = JsonDocument.Parse(result.Serialize());
+			var audit = json.RootElement.GetProperty("players")[0].GetProperty("fogAudit");
+			Assert.That(audit.GetProperty("orders").GetInt32(), Is.EqualTo(40));
+			Assert.That(audit.GetProperty("actorTargets").GetInt32(), Is.EqualTo(7));
+			Assert.That(audit.GetProperty("terrainTargets").GetInt32(), Is.EqualTo(12));
+			Assert.That(audit.GetProperty("violations").GetInt32(), Is.EqualTo(1));
+			var sample = audit.GetProperty("samples")[0];
+			Assert.That(sample.GetProperty("tick").GetInt32(), Is.EqualTo(300));
+			Assert.That(sample.GetProperty("order").GetString(), Is.EqualTo("AttackMove"));
+			Assert.That(sample.GetProperty("kind").GetString(), Is.EqualTo("terrain"));
+			Assert.That(sample.GetProperty("cell")[1].GetInt32(), Is.EqualTo(12));
+			Assert.That(sample.GetProperty("actorType").GetString(), Is.EqualTo("fact"));
+			Assert.That(json.RootElement.GetProperty("players")[1].TryGetProperty("fogAudit", out _), Is.False);
+		}
+
+		[Test]
 		public void AcceptsDuelBotTypes()
 		{
 			var launch = new LaunchArguments(new Arguments("Launch.Bots=Multi0:n-ground,Multi1:n-inf:soviet"));

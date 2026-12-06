@@ -9,10 +9,6 @@
  */
 #endregion
 
-using System;
-using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -43,11 +39,7 @@ namespace OpenRA.Mods.Common.Traits
 	{
 		readonly PolicyBotInfo info;
 		Player player;
-		PolicyEconomy economy;
-		PolicyConnection connection;
-		RejectedPolicyOrder[] rejectedOrders = [];
-		int interval;
-		bool failed;
+		PolicyExchange exchange;
 
 		public PolicyBot(PolicyBotInfo info)
 		{
@@ -56,7 +48,6 @@ namespace OpenRA.Mods.Common.Traits
 
 		IBotInfo IBot.Info => info;
 		Player IBot.Player => player;
-		string Slot => player.PlayerReference.Name;
 
 		void IBot.Activate(Player p)
 		{
@@ -64,92 +55,13 @@ namespace OpenRA.Mods.Common.Traits
 				return;
 
 			player = p;
-			if (info.EnableEconomy)
-				economy = new PolicyEconomy(p);
-
-			Game.ScriptedMatchEnding += EndEpisode;
+			exchange = new PolicyExchange(p, info.EnableEconomy, p.World.IssueOrder);
 		}
-
-		PolicyConnection Begin() => PolicyConnection.Begin(Slot, $"OPENRA_POLICY_PORT_{Slot}", "OPENRA_POLICY_PORT");
 
 		void IBot.QueueOrder(Order order) => player.World.IssueOrder(order);
 
-		void ITick.Tick(Actor self)
-		{
-			var world = self.World;
-			if (player == null || failed || world.IsGameOver || world.IsLoadingGameSave || !Game.IsScriptedMatch(world))
-				return;
+		void ITick.Tick(Actor self) => exchange?.Tick(self.World);
 
-			try
-			{
-				if (interval == 0)
-					interval = PolicyConnection.ReadSetting("OPENRA_POLICY_INTERVAL", 2);
-
-				connection ??= Begin();
-				var tick = world.WorldTick;
-				if (tick % interval != 0)
-					return;
-
-				var actors = PolicyObservation.FindActors(player);
-				var observation = PolicyObservation.Create(player, connection.Episode, actors, rejectedOrders, economy);
-				var orders = connection.Exchange(observation, tick);
-				rejectedOrders = PolicyOrders.Apply(this, actors, orders, economy);
-			}
-			catch (Exception e) when (IsPolicyError(e))
-			{
-				Fail(e);
-			}
-		}
-
-		void INotifyActorDisposing.Disposing(Actor self) => Game.ScriptedMatchEnding -= EndEpisode;
-
-		void EndEpisode(World world, string reason)
-		{
-			if (world != player.World)
-				return;
-
-			Game.ScriptedMatchEnding -= EndEpisode;
-			if (failed || (connection == null && reason == "error"))
-				return;
-
-			try
-			{
-				connection ??= Begin();
-				var finalObservation = economy != null && reason != "error"
-					? PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), rejectedOrders, economy)
-					: null;
-
-				connection.End(new EndFrame(
-					"end", DuelPolicyProtocol.Version, Slot, connection.Episode, world.WorldTick,
-					reason, Outcome(player), rejectedOrders, finalObservation));
-			}
-			catch (Exception e) when (IsPolicyError(e))
-			{
-				Fail(e);
-			}
-		}
-
-		internal sealed record EndFrame(
-			string Kind, int Version, string Slot, int Episode, int Tick, string Reason, string Outcome,
-			RejectedPolicyOrder[] RejectedOrders,
-			[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object FinalObservation);
-
-		internal static string Outcome(Player player) => player.WinState switch
-		{
-			WinState.Won => "win",
-			WinState.Lost => "loss",
-			_ => "draw"
-		};
-
-		internal static bool IsPolicyError(Exception e) =>
-			e is IOException or InvalidDataException or JsonException or System.Net.Sockets.SocketException or OperationCanceledException;
-
-		void Fail(Exception error)
-		{
-			failed = true;
-			connection?.Dispose();
-			var detail = error is OperationCanceledException ? "Policy exchange timed out." : error.Message;
-			Game.FailScriptedMatch($"External policy for {Slot}: {detail}");
-		}
+		void INotifyActorDisposing.Disposing(Actor self) => exchange?.Detach();
 	}
 }

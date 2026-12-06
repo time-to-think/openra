@@ -93,6 +93,7 @@ namespace OpenRA.Mods.Common.Traits
 		int scanForIdleHarvestersTicks;
 		int respondToAttackCooldown = 40; // prevent too many responses to the same wave of attacks
 		bool firstTick = true;
+		BotVisibleTargetsOnly fogFilter;
 
 		public HarvesterBotModule(Actor self, HarvesterBotModuleInfo info)
 			: base(info)
@@ -109,6 +110,7 @@ namespace OpenRA.Mods.Common.Traits
 			requestUnitProduction = self.Owner.PlayerActor.TraitsImplementing<IBotRequestUnitProduction>().ToArray();
 			resourceLayer = world.WorldActor.TraitOrDefault<IResourceLayer>();
 			claimLayer = world.WorldActor.TraitOrDefault<ResourceClaimLayer>();
+			fogFilter = self.TraitOrDefault<BotVisibleTargetsOnly>();
 		}
 
 		public void WorldLoaded(World w, WorldRenderer wr)
@@ -394,7 +396,8 @@ namespace OpenRA.Mods.Common.Traits
 					cell.Y / cellRadius);
 			}
 
-			static int CalculateAvoidanceCostForBin(World world, int2 bin, int cellRadius, Actor actor, int minCellCost, int cellCostMultipler)
+			static int CalculateAvoidanceCostForBin(World world, int2 bin, int cellRadius, Actor actor, int minCellCost, int cellCostMultipler,
+				BotVisibleTargetsOnly fogFilter)
 			{
 				// Bins are overlapping, this allows actors to apply threat in both directions when they're at the edge.
 				// If the bins didn't overlap, actors along the edge of a bin only affect that bin, and not the bin next to it,
@@ -404,7 +407,7 @@ namespace OpenRA.Mods.Common.Traits
 				var originCell = new CPos(bin.X * cellRadius + cellRadius / 2, bin.Y * cellRadius + cellRadius / 2);
 				var origin = world.Map.CenterOfCell(originCell);
 				var threatActors = world.ActorMap.ActorsInBox(origin - vec, origin + vec)
-					.Where(u => !u.IsDead && actor.Owner.RelationshipWith(u.Owner) == PlayerRelationship.Enemy);
+					.Where(u => !u.IsDead && actor.Owner.RelationshipWith(u.Owner) == PlayerRelationship.Enemy && fogFilter?.Allows(u) != false);
 
 				// For each actor in the threat radius, every cell we want to move is an extra cost than a threat-free area.
 				return threatActors.Count() * minCellCost * cellCostMultipler;
@@ -422,7 +425,7 @@ namespace OpenRA.Mods.Common.Traits
 					// PERF: Calculate a "bin" for a threat area.
 					// This allows future custom cost checks to reuse the result for that area,
 					// rather than calculating it fresh for every cell explored for the path.
-					avoidanceCost = CalculateAvoidanceCostForBin(world, bin, cellRadius, actor, minCellCost, cellCostMultiplier);
+					avoidanceCost = CalculateAvoidanceCostForBin(world, bin, cellRadius, actor, minCellCost, cellCostMultiplier, fogFilter);
 					avoidanceCostForBin.Add(bin, avoidanceCost);
 					return avoidanceCost;
 				});

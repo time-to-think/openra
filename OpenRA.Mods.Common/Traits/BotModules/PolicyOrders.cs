@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Traits;
@@ -17,20 +18,21 @@ namespace OpenRA.Mods.Common.Traits
 {
 	static class PolicyOrders
 	{
-		public static RejectedPolicyOrder[] Apply(IBot bot, Dictionary<uint, Actor> observedActors, DuelPolicyOrder[] orders, PolicyEconomy economy)
+		public static RejectedPolicyOrder[] Apply(
+			Player player, Action<Order> issue, Dictionary<uint, Actor> observedActors, DuelPolicyOrder[] orders, PolicyEconomy economy)
 		{
 			var rejected = new List<RejectedPolicyOrder>();
 			var commanded = new HashSet<uint>();
 			for (var i = 0; i < orders.Length; i++)
 			{
-				var reason = Validate(bot.Player, observedActors, orders[i], economy, out var order);
+				var reason = Validate(player, observedActors, orders[i], economy, out var order);
 				if (reason == null && !commanded.Add(orders[i].Actor.Value))
 					reason = "duplicate-actor";
 
 				if (reason != null)
 					rejected.Add(new RejectedPolicyOrder(i, reason));
 				else if (order != null)
-					bot.QueueOrder(order);
+					issue(order);
 			}
 
 			return rejected.ToArray();

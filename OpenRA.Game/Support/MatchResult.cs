@@ -17,6 +17,11 @@ namespace OpenRA
 {
 	public sealed record MatchProducedUnit(int Tick, string Type);
 
+	public sealed record MatchFogViolation(int Tick, string Order, string Kind, int[] Cell, string ActorType);
+
+	/// <summary>Counts of bot orders that target enemies or terrain, and those that used information hidden by the fog.</summary>
+	public sealed record MatchFogAudit(int Orders, int ActorTargets, int TerrainTargets, int Violations, IReadOnlyList<MatchFogViolation> Samples);
+
 	/// <summary>Evaluation-only per-player statistics, implemented by a player actor trait.</summary>
 	public interface IScriptedMatchStatistics
 	{
@@ -27,6 +32,7 @@ namespace OpenRA
 		IReadOnlyList<MatchProducedUnit> Cancelled { get; }
 		IReadOnlyList<string> Pending { get; }
 		int? FirstEnemyBuildingDamageTick { get; }
+		MatchFogAudit FogAudit { get; }
 	}
 
 	public sealed record MatchPlayerResult(string Slot, string BotType, string Faction, string Outcome)
@@ -38,6 +44,9 @@ namespace OpenRA
 		public IReadOnlyList<MatchProducedUnit> Started { get; init; } = [];
 		public IReadOnlyList<MatchProducedUnit> Cancelled { get; init; } = [];
 		public IReadOnlyList<string> Pending { get; init; } = [];
+
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public MatchFogAudit FogAudit { get; init; }
 	}
 
 	public sealed record MatchResult(string Map, int Seed, MatchPlayerResult[] Players, string EndReason,

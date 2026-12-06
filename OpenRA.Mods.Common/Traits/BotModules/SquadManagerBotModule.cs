@@ -133,6 +133,7 @@ namespace OpenRA.Mods.Common.Traits
 		IBot bot;
 		IBotPositionsUpdated[] notifyPositionsUpdated;
 		IBotNotifyIdleBaseUnits[] notifyIdleBaseUnits;
+		internal BotVisibleTargetsOnly FogFilter;
 
 		List<Actor> unitsHangingAroundTheBase = [];
 		CPos initialBaseCenter;
@@ -158,7 +159,8 @@ namespace OpenRA.Mods.Common.Traits
 		// Use for proactive targeting.
 		public bool IsPreferredEnemyUnit(Actor a)
 		{
-			if (a == null || a.IsDead || Player.RelationshipWith(a.Owner) != PlayerRelationship.Enemy || a.Info.HasTraitInfo<HuskInfo>())
+			if (a == null || a.IsDead || Player.RelationshipWith(a.Owner) != PlayerRelationship.Enemy || a.Info.HasTraitInfo<HuskInfo>() ||
+				FogFilter?.Allows(a) == false)
 				return false;
 
 			var targetTypes = a.GetEnabledTargetTypes();
@@ -187,6 +189,7 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			notifyPositionsUpdated = self.Owner.PlayerActor.TraitsImplementing<IBotPositionsUpdated>().ToArray();
 			notifyIdleBaseUnits = self.Owner.PlayerActor.TraitsImplementing<IBotNotifyIdleBaseUnits>().ToArray();
+			FogFilter = self.TraitOrDefault<BotVisibleTargetsOnly>();
 		}
 
 		protected override void TraitEnabled(Actor self)

@@ -24,12 +24,42 @@ namespace OpenRA.Mods.Common.UtilityCommands
 	ModularBot@DuelNormalInfantry:
 		Name: bot-duel-n-inf
 		Type: n-inf
+	ModularBot@DuelNormalGroundFog:
+		Name: bot-duel-n-ground-fog
+		Type: n-ground-fog
+	ModularBot@DuelHybrid:
+		Name: bot-duel-h-hybrid
+		Type: h-hybrid
+	ModularBot@DuelHybridBase:
+		Name: bot-duel-h-base
+		Type: h-base
+	ModularBot@DuelHybridSquad:
+		Name: bot-duel-h-squad
+		Type: h-squad
 	GrantConditionOnBotOwner@duel-normal:
 		Condition: enable-normal-ai
-		Bots: n-full, n-ground, n-inf
+		Bots: n-full, n-ground, n-inf, n-ground-fog, h-hybrid, h-base
 	GrantConditionOnBotOwner@duel-ground:
 		Condition: duel-ground-ai
-		Bots: n-ground
+		Bots: n-ground, n-ground-fog, h-hybrid, h-base
+	GrantConditionOnBotOwner@duel-fog:
+		Condition: duel-fog-ai
+		Bots: n-ground-fog, h-hybrid, h-base, h-squad
+	GrantConditionOnBotOwner@duel-bridge:
+		Condition: duel-bridge
+		Bots: h-hybrid, h-base, h-squad
+	GrantConditionOnBotOwner@duel-no-squad:
+		Condition: duel-no-squad
+		Bots: h-base
+	GrantConditionOnBotOwner@duel-squad-only:
+		Condition: duel-squad-only
+		Bots: h-squad
+	BotVisibleTargetsOnly:
+		RequiresCondition: duel-fog-ai
+	PolicyBridgeBotModule:
+		RequiresCondition: duel-bridge
+	SquadManagerBotModule@normal:
+		RequiresCondition: enable-normal-ai && !duel-no-squad || duel-squad-only
 	GrantConditionOnBotOwner@duel-inf:
 		Condition: duel-inf-ai
 		Bots: n-inf
@@ -92,7 +122,7 @@ namespace OpenRA.Mods.Common.UtilityCommands
 	UnitBuilderBotModule@normal:
 		RequiresCondition: enable-normal-ai && !duel-ground-ai && !duel-inf-ai
 	UnitBuilderBotModule@duel-ground:
-		RequiresCondition: duel-ground-ai
+		RequiresCondition: duel-ground-ai && !duel-bridge
 		UnitsToBuild:
 			e1: 65
 			e2: 15
@@ -132,6 +162,8 @@ namespace OpenRA.Mods.Common.UtilityCommands
 			ftrk: 4
 ";
 
-		public const string Messages = "bot-duel-n-full = Normal (full)\nbot-duel-n-ground = Normal (ground)\nbot-duel-n-inf = Normal (infantry)\n";
+		public const string Messages = "bot-duel-n-full = Normal (full)\nbot-duel-n-ground = Normal (ground)\nbot-duel-n-inf = Normal (infantry)\n" +
+			"bot-duel-n-ground-fog = Normal (ground, fog)\nbot-duel-h-hybrid = Hybrid (policy production)\n" +
+			"bot-duel-h-base = Hybrid (policy army)\nbot-duel-h-squad = Hybrid (native squads only)\n";
 	}
 }

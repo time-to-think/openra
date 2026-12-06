@@ -75,7 +75,7 @@ namespace OpenRA.Mods.Common.Traits
 					Game.FailScriptedMatch($"Shadow policy for {Slot} issued orders.");
 				}
 			}
-			catch (Exception e) when (PolicyBot.IsPolicyError(e))
+			catch (Exception e) when (PolicyExchange.IsPolicyError(e))
 			{
 				Fail(e);
 			}
@@ -99,11 +99,11 @@ namespace OpenRA.Mods.Common.Traits
 					? PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), [], economy)
 					: null;
 
-				connection.End(new PolicyBot.EndFrame(
+				connection.End(new PolicyExchange.EndFrame(
 					"end", DuelPolicyProtocol.Version, Slot, connection.Episode, world.WorldTick,
-					reason, PolicyBot.Outcome(player), [], finalObservation));
+					reason, PolicyExchange.Outcome(player), [], finalObservation));
 			}
-			catch (Exception e) when (PolicyBot.IsPolicyError(e))
+			catch (Exception e) when (PolicyExchange.IsPolicyError(e))
 			{
 				Fail(e);
 			}

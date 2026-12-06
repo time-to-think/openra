@@ -72,14 +72,18 @@ namespace OpenRA.Mods.Common.Traits
 
 			IsEnabled = true;
 			player = p;
+			FogAudit = BotFogAudit.Create(p);
 			tickModules = p.PlayerActor.TraitsImplementing<IBotTick>().ToArray();
 			attackResponseModules = p.PlayerActor.TraitsImplementing<IBotRespondToAttack>().ToArray();
 			foreach (var ibe in p.PlayerActor.TraitsImplementing<IBotEnabled>())
 				ibe.BotEnabled(this);
 		}
 
+		internal BotFogAudit FogAudit { get; private set; }
+
 		void IBot.QueueOrder(Order order)
 		{
+			FogAudit?.Record(order);
 			orders.Enqueue(order);
 		}
 

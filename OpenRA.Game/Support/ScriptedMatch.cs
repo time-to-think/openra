@@ -104,7 +104,8 @@ namespace OpenRA
 				FirstEnemyBuildingDamageTick = stats?.FirstEnemyBuildingDamageTick,
 				Started = stats?.Started.ToArray() ?? [],
 				Cancelled = stats?.Cancelled.ToArray() ?? [],
-				Pending = stats?.Pending.ToArray() ?? []
+				Pending = stats?.Pending.ToArray() ?? [],
+				FogAudit = stats?.FogAudit
 			};
 		}
 

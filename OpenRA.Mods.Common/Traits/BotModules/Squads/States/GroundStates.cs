@@ -92,7 +92,10 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 				var closestEnemy = NewLeaderAndFindClosestEnemy(owner);
 				owner.SetActorToTarget(closestEnemy);
 				if (closestEnemy.Actor == null)
+				{
+					SquadScout.TryScout(owner, Leader(owner));
 					return;
+				}
 			}
 
 			var enemyUnits =
@@ -137,6 +140,9 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 				owner.SetActorToTarget(closestEnemy);
 				if (closestEnemy.Actor == null)
 				{
+					if (SquadScout.TryScout(owner, Leader(owner)))
+						return;
+
 					owner.FuzzyStateMachine.ChangeState(owner, new GroundUnitsFleeState());
 					return;
 				}
