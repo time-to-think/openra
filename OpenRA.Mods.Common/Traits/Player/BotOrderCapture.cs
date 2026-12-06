@@ -30,6 +30,10 @@ namespace OpenRA.Mods.Common.Traits
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public bool? Passthrough { get; init; }
 
+		// Actors of a grouped order without a subject, such as the bot's PowerDown order.
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public uint[] Grouped { get; init; }
+
 		public static BotOrderEntry From(Order order, int tick, Func<WPos, CPos> cellContaining)
 		{
 			var target = order.Target;
@@ -58,7 +62,10 @@ namespace OpenRA.Mods.Common.Traits
 			}
 
 			return new BotOrderEntry(tick, order.OrderString, order.Subject?.ActorID, order.Queued, type,
-				actor, cell?.X, cell?.Y, order.TargetString, order.ExtraData);
+				actor, cell?.X, cell?.Y, order.TargetString, order.ExtraData)
+			{
+				Grouped = order.GroupedActors?.Select(a => a.ActorID).ToArray()
+			};
 		}
 	}
 

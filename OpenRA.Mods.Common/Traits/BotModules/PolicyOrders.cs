@@ -22,11 +22,11 @@ namespace OpenRA.Mods.Common.Traits
 			Player player, Action<Order> issue, Dictionary<uint, Actor> observedActors, DuelPolicyOrder[] orders, PolicyEconomy economy)
 		{
 			var rejected = new List<RejectedPolicyOrder>();
-			var commanded = new HashSet<uint>();
+			var commanded = new HashSet<string>();
 			for (var i = 0; i < orders.Length; i++)
 			{
 				var reason = Validate(player, observedActors, orders[i], economy, out var order);
-				if (reason == null && !commanded.Add(orders[i].Actor.Value))
+				if (reason == null && !commanded.Add(PolicyCommands.DuplicateKey(orders[i])))
 					reason = "duplicate-actor";
 
 				if (reason != null)
@@ -41,8 +41,11 @@ namespace OpenRA.Mods.Common.Traits
 		internal static string Validate(Player player, Dictionary<uint, Actor> observedActors, DuelPolicyOrder request, PolicyEconomy economy, out Order order)
 		{
 			order = null;
-			if (economy != null && request?.Action is "produce" or "place")
+			if (economy != null && request?.Action is "produce" or "place" or "cancel")
 				return economy.OrderProduction(request, out order);
+
+			if (request?.Action == "support")
+				return PolicyCommands.ValidateSupport(player, request, out order);
 
 			if (request?.Actor is not uint actorId || !observedActors.TryGetValue(actorId, out var actor) ||
 				actor.Owner != player || !actor.IsInWorld || actor.IsDead)
@@ -90,7 +93,7 @@ namespace OpenRA.Mods.Common.Traits
 					return null;
 
 				default:
-					return "invalid-action";
+					return PolicyCommands.Validate(player, actor, request, out order);
 			}
 		}
 

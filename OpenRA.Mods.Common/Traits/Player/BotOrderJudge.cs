@@ -23,6 +23,7 @@ namespace OpenRA.Mods.Common.Traits
 	/// </summary>
 	sealed class BotOrderJudge(Player player)
 	{
+		static readonly Dictionary<uint, Actor> NoActors = [];
 		readonly PolicyEconomy economy = new(player);
 
 		World World => player.World;
@@ -33,6 +34,10 @@ namespace OpenRA.Mods.Common.Traits
 			{
 				"StartProduction" => Production(order),
 				"PlaceBuilding" => Placement(order),
+				"CancelProduction" => Cancel(order),
+				PolicyCommands.PowerDownOrder => PowerDown(order),
+				_ when order.OrderString != null && player.PlayerActor.TraitOrDefault<SupportPowerManager>()?.Powers.ContainsKey(order.OrderString) == true
+					=> Support(order),
 				_ => Unit(order)
 			};
 
@@ -106,6 +111,39 @@ namespace OpenRA.Mods.Common.Traits
 			return (engine, false, "other", new BotOrderBlocker(blocker.ActorID, blocker.Info.Name, known));
 		}
 
+		(bool Engine, bool Mask, string Reason, BotOrderBlocker Blocker) Cancel(Order order)
+		{
+			var actor = order.Subject;
+			var item = order.TargetString;
+			if (actor == null || actor.IsDead || item == null)
+				return (false, false, "other", null);
+
+			// Mirrors ProductionQueue.ResolveOrder: every enabled queue on the actor cancels its own matching items.
+			var queues = actor.TraitsImplementing<ProductionQueue>().Where(q => q.AllQueued().Any(i => i.Item == item)).ToArray();
+			var engine = queues.Any(q => q.Enabled);
+			var mask = queues.Any(q => PolicyOrders.Validate(player, NoActors, new DuelPolicyOrder(actor.ActorID, "cancel", null, null, null, q.Info.Type, item),
+				economy, out _) == null);
+			return (engine, mask, mask ? null : queues.Length == 0 ? "queue_busy" : "other", null);
+		}
+
+		(bool Engine, bool Mask, string Reason, BotOrderBlocker Blocker) PowerDown(Order order)
+		{
+			// The bot groups every building it toggles into one order without a subject.
+			var actors = order.GroupedActors ?? [];
+			var owned = actors.Length > 0 && actors.All(a => a != null && !a.IsDead && a.IsInWorld && a.Owner == player);
+			var legal = owned && actors.All(PolicyCommands.CanPowerDown);
+			return (legal, legal, legal ? null : "other", null);
+		}
+
+		(bool Engine, bool Mask, string Reason, BotOrderBlocker Blocker) Support(Order order)
+		{
+			var cell = order.Target.Type == TargetType.Invalid ? (CPos?)null : World.Map.CellContaining(order.Target.CenterPosition);
+			var engine = PolicyCommands.SupportReady(player, order.OrderString);
+			var request = new DuelPolicyOrder(order.Subject?.ActorID, "support", cell?.X, cell?.Y, null, null, order.OrderString);
+			var mask = PolicyOrders.Validate(player, NoActors, request, economy, out _) == null;
+			return (engine, mask, mask ? null : "other", null);
+		}
+
 		(bool Engine, bool Mask, string Reason, BotOrderBlocker Blocker) Unit(Order order)
 		{
 			var action = order.OrderString switch
@@ -117,6 +155,9 @@ namespace OpenRA.Mods.Common.Traits
 				"Harvest" => "harvest",
 				"DeployTransform" => "deploy",
 				"RepairBuilding" => "repair",
+				"Sell" => "sell",
+				"SetRallyPoint" => "rally",
+				"Dock" => "dock",
 				_ => null
 			};
 
@@ -158,6 +199,12 @@ namespace OpenRA.Mods.Common.Traits
 					return PolicyOrders.CanDeploy(subject);
 				case "repair":
 					return PolicyOrders.CanRepair(player, subject);
+				case "sell":
+					return PolicyCommands.CanSell(subject);
+				case "rally":
+					return cell is CPos r && World.Map.Contains(r) && PolicyCommands.CanRally(subject);
+				case "dock":
+					return targetActor != null && !targetActor.IsDead && targetActor.IsInWorld && subject.TraitOrDefault<DockClientManager>() != null;
 				default:
 					return true;
 			}

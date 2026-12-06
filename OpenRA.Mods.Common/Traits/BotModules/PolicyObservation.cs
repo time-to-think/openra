@@ -174,6 +174,21 @@ namespace OpenRA.Mods.Common.Traits
 			if (tokens && PolicyOrders.CanRepair(player, actor))
 				actions.Add("repair");
 
+			if (tokens)
+			{
+				if (PolicyCommands.CanPowerDown(actor))
+					actions.Add("power_down");
+
+				if (PolicyCommands.CanSell(actor))
+					actions.Add("sell");
+
+				if (PolicyCommands.DockFor(actor) != null)
+					actions.Add("dock");
+
+				if (PolicyCommands.CanRally(actor))
+					actions.Add("rally");
+			}
+
 			return actions;
 		}
 

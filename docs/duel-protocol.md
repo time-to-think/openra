@@ -172,9 +172,18 @@ A map can enable the v1 economy extension with `EnableEconomy: true` on the exte
 | `produce` | `queue`, `item` | Queues one actor type on the named owned active queue. The bridge requires current prerequisites and the full production cost in the balance. The queue enforces its regular limits, payments, build time, and exit rules when the order resolves. |
 | `place` | `queue`, `item`, `x`, `y` | Orders placement of the named completed building at its visible top-left cell. Its entire footprint must be visible and current placement rules must allow it. The engine rechecks placement when processing the order. |
 
+| `cancel` | `queue`, `item` | Cancels one queued instance of the item on the named queue, as the native bot does. Unqueued items report `cannot-cancel`. |
+| `support` | `item`, `x`, `y` | Activates the player's support power whose key is `item` at the cell. `actor` is the player actor ID. Unknown or disabled keys report `invalid-item`; powers that are not ready report `cannot-support`. |
+| `power_down` | None | Toggles the building's `PowerDown` order, issued as the native bot issues it (no subject, the building as a grouped actor). Otherwise `cannot-power-down`. |
+| `sell` | None | Sells a sellable building. Otherwise `cannot-sell`. |
+| `dock` | None | Sends a harvester to its closest dock, chosen as the native harvester bot does when attacked. Otherwise `cannot-dock`. |
+| `rally` | `x`, `y` | Sets the building's rally point to an in-map cell. Otherwise `invalid-cell` or `cannot-rally`. |
+
+In token mode, owned actors list `power_down`, `sell`, `dock`, and `rally` in `legalActions` when they would be accepted, each queue adds `queued` (queued item names in order, each cancellable), and `economy` adds `supportPowers`, a list of `{ "key": "SovietSpyPlane", "ready": true }` for the player's enabled powers. Captured bot orders add `grouped` actor IDs for grouped orders such as `PowerDown`.
+
 Affordability and limits reflect the snapshot at the time of the decision. Production orders on different queue holders can compete for the same funds. Native order processing decides which orders can start, and payment timing follows the queue rules.
 
-The same one-order-per-actor rule applies to economy commands, including when multiple classic queues share their holder. Invalid queue selectors and unknown item names report `invalid-queue` and `invalid-item`. Unsupported harvesters or resource types, unavailable production orders, and buildings that are unavailable for placement report `cannot-harvest`, `cannot-produce`, or `cannot-place`. Invalid or invisible target cells report `invalid-cell`.
+Queue commands (`produce`, `place`, `cancel`, `support`) are exempt from the one-order-per-actor rule, so several of them may target the shared classic queue holder in one action; an exact repeat (same actor, action, queue, item and cell) is rejected as `duplicate-actor`. Invalid queue selectors and unknown item names report `invalid-queue` and `invalid-item`. Unsupported harvesters or resource types, unavailable production orders, and buildings that are unavailable for placement report `cannot-harvest`, `cannot-produce`, or `cannot-place`. Invalid or invisible target cells report `invalid-cell`.
 
 ## Episode end
 

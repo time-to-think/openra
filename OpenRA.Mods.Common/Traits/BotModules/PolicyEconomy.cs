@@ -48,6 +48,7 @@ namespace OpenRA.Mods.Common.Traits
 					resourceCells,
 					queues,
 					harvesterDeliveries,
+					supportPowers = PolicyCommands.SupportPowersView(player),
 					power = new { provided = power?.PowerProvided ?? 0, drained = power?.PowerDrained ?? 0 }
 				};
 			}
@@ -86,6 +87,7 @@ namespace OpenRA.Mods.Common.Traits
 					buildable,
 					current = current?.Item,
 					ready,
+					queued = queue.AllQueued().Select(i => i.Item).ToArray(),
 					placementMask,
 					placementBuilding = canPlace ? building.Name : null,
 					progress = Progress(current)
@@ -142,6 +144,15 @@ namespace OpenRA.Mods.Common.Traits
 					return "cannot-produce";
 
 				order = Order.StartProduction(actor, item.Name, 1);
+				return null;
+			}
+
+			if (request.Action == "cancel")
+			{
+				if (!queue.AllQueued().Any(i => i.Item == item.Name))
+					return "cannot-cancel";
+
+				order = Order.CancelProduction(actor, item.Name, 1);
 				return null;
 			}
 
