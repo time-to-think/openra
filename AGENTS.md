@@ -11,7 +11,13 @@
 ## Scope
 
 - Make every game engine and game feature change in this repository, including the capabilities reinforcement learning needs from the engine: scripted match start, seeding, headless and unthrottled runs, tick control, the external-policy bridge, and observation and action export.
-- Do not add reinforcement-learning code here: environment wrappers, policies, training loops, evaluation scripts, and experiment configuration belong only in [time-to-think/openra-lab-pre](https://github.com/time-to-think/openra-lab-pre). Engine-side RL support must stay usable without that repository and must not change normal play unless explicitly enabled.
+- Keep learning environment wrappers, policy training, evaluation experiments, and their configuration in [time-to-think/openra-lab-pre](https://github.com/time-to-think/openra-lab-pre). Standalone inference and match orchestration for playing pretrained models may live here. Engine-side RL support must stay usable without that repository and must not change normal play unless explicitly enabled.
+
+## Windows and macOS compatibility
+
+- Keep scripted match and spectator launch supported on Windows and macOS, including Apple Silicon. Use the native build instructions in [INSTALL.md](INSTALL.md), and match `TargetPlatform` and bundled native libraries to the architecture of the .NET runtime.
+- For programmatic launches, pass an argument vector to `dotnet` with the built `OpenRA.dll` and explicit engine and support paths. Use platform path APIs and preserve arguments containing spaces as single values. Support an existing writable support directory and install Red Alert assets through the game's content installer. See [the scripted match protocol](docs/duel-protocol.md) for launch options.
+- Keep headless validation available through `Game.Platform=Null`, and verify graphical spectator changes in an actual desktop session. Report which operating systems and architectures were exercised.
 
 ## Language
 
@@ -27,7 +33,7 @@
 ## Branch workflow
 
 - Use `upstream/develop` as the primary integration branch and the default target for local development. Keep the personal fork's `develop` synchronized by fast-forwarding it from `upstream/develop`.
-- Do not perform routine code work directly on `develop`. Create a dedicated `feature/<short-topic>` branch from the latest `upstream/develop`, keep its scope focused, push it to `origin`, and merge it into `time-to-think/openra:develop` through a pull request.
+- Do not perform routine code work directly on `develop`. Create a dedicated `feature/<short-topic>` branch from the latest `upstream/develop` and publish it with `git push origin <branch>`. Open or merge a pull request into `upstream/develop` only when upstream integration is explicitly requested.
 - Update a feature branch from `upstream/develop` before integration when needed, and resolve conflicts without discarding canonical-compatible behavior.
 
 ## Source file size

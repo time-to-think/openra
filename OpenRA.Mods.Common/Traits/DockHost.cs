@@ -68,6 +68,8 @@ namespace OpenRA.Mods.Common.Traits
 		protected Actor dockedClientActor = null;
 		protected DockClientManager dockedClient = null;
 
+		internal Actor DockedClientActor => dockedClientActor;
+
 		public DockHost(Actor self, DockHostInfo info)
 			: base(info)
 		{
@@ -107,12 +109,16 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			dockedClientActor = clientActor;
 			dockedClient = client;
+			if (RefineryDiagnostics.Enabled(self.World))
+				RefineryDiagnostics.Dock("dock_start", clientActor, self, this);
 		}
 
 		public virtual void OnDockCompleted(Actor self, Actor clientActor, DockClientManager client)
 		{
 			dockedClientActor = null;
 			dockedClient = null;
+			if (RefineryDiagnostics.Enabled(self.World))
+				RefineryDiagnostics.Dock("dock_end", clientActor, self, this);
 		}
 
 		void ITick.Tick(Actor self)
