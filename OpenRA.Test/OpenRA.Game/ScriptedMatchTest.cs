@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.Json;
 using NUnit.Framework;
 using OpenRA.Network;
@@ -45,6 +46,25 @@ namespace OpenRA.Test
 			var launch = new LaunchArguments(new Arguments($"Launch.Bots={bots}"));
 			var exception = Assert.Throws<ArgumentException>(() => ScriptedLobby.BuildOrders(launch, 0, ["Multi0"], ["rush"]));
 			Assert.That(exception.Message, Does.Contain(error));
+		}
+
+		[TestCase("Multi0:rush:england", "Unknown faction")]
+		[TestCase("Multi0:rush:england:extra", "Invalid bot slot")]
+		[TestCase("Multi0:rush:", "Unknown faction")]
+		public void RejectsInvalidBotFactions(string bots, string error)
+		{
+			var launch = new LaunchArguments(new Arguments($"Launch.Bots={bots}"));
+			var exception = Assert.Throws<ArgumentException>(() => ScriptedLobby.BuildOrders(launch, 0, ["Multi0"], ["rush"], ["russia"]));
+			Assert.That(exception.Message, Does.Contain(error));
+		}
+
+		[Test]
+		public void BuildsBotOrdersWithOptionalFaction()
+		{
+			var launch = new LaunchArguments(new Arguments("Launch.Bots=Multi0:rush:russia,Multi2:normal"));
+			var orders = ScriptedLobby.BuildOrders(launch, 0, ["Multi0", "Multi2"], ["rush", "normal"], ["russia", "england"]);
+			var slotOrders = orders.Where(o => o.TargetString.StartsWith("slot_bot", StringComparison.Ordinal)).Select(o => o.TargetString);
+			Assert.That(slotOrders, Is.EqualTo(new[] { "slot_bot Multi0 0 rush russia", "slot_bot Multi2 0 normal" }));
 		}
 
 		[Test]

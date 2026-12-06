@@ -50,7 +50,7 @@ namespace OpenRA.Mods.Common.MapGenerator
 			resourceCells = map.AllCells.Where(c => map.Resources[c].Type != 0).ToArray();
 		}
 
-		public void Convert(int playerCount)
+		public void Convert(int playerCount, bool optionalSlots = false)
 		{
 			var spawns = new List<CPos>();
 			var actors = new List<MiniYamlNode>();
@@ -84,8 +84,8 @@ namespace OpenRA.Mods.Common.MapGenerator
 				{
 					Name = name,
 					Playable = true,
-					Required = true,
-					LockFaction = true,
+					Required = !optionalSlots,
+					LockFaction = !optionalSlots,
 					Faction = "soviet",
 					HomeLocation = Spawns[i],
 					Enemies = Enumerable.Range(0, Spawns.Length).Where(j => j != i).Select(j => $"Multi{j}").ToImmutableArray()

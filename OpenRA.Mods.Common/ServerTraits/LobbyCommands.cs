@@ -551,6 +551,12 @@ namespace OpenRA.Mods.Common.Server
 				}
 
 				S.SyncClientToPlayerReference(bot, server.Map.Players.Players[parts[0]]);
+
+				// An optional faction for the bot, used by scripted matches; map faction locks take precedence
+				if (parts.Length > 3 && !slot.LockFaction && server.Map.WorldActorInfo.TraitInfos<FactionInfo>()
+					.Any(f => f.Selectable && f.InternalName == parts[3]))
+					bot.Faction = parts[3];
+
 				server.SyncLobbyClients();
 				server.SyncLobbySlots();
 

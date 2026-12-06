@@ -72,15 +72,22 @@ PROC:
 		Footprint: _X_ xxx X=X ===
 ";
 
+		// Duel maps leave unoccupied slots empty and give allied players a matching barracks.
+		const string DuelWorldRules = @"
+	SlotMapActors:
+		ReplacementFactions: allies, england, france, germany
+		Replacements:
+			barr: tent";
+
 		const string MessagesFtl = "bot-duel-external = External Policy\n";
 
 		// The tileset is chosen by seed modulo the length of this list.
 		static readonly string[] Tilesets = ["TEMPERAT", "SNOW", "DESERT"];
 
-		sealed record Options(int Seed, string OutputDir, int Size, int Players, int Count);
+		sealed record Options(int Seed, string OutputDir, int Size, int Players, int Count, bool Duel);
 
 		sealed record GenerationReport(int Seed, string Tileset, int[] Size, int Players, bool Valid,
-			string[] Reasons, int[][] Spawns, string Directory);
+			string[] Reasons, int[][] Spawns, string Directory, bool Duel);
 
 		static Options Parse(string[] args)
 		{
@@ -88,8 +95,15 @@ PROC:
 				return null;
 
 			int size = 96, players = 4, count = 1;
+			var duel = false;
 			foreach (var arg in args.Skip(3))
 			{
+				if (arg == "--duel")
+				{
+					duel = true;
+					continue;
+				}
+
 				var parts = arg.Split('=');
 				if (parts.Length != 2 || !Exts.TryParseInt32Invariant(parts[1], out var value) || value < 1)
 					return null;
@@ -103,7 +117,7 @@ PROC:
 				}
 			}
 
-			return new Options(seed, args[2], size, players, count);
+			return new Options(seed, args[2], size, players, count, duel);
 		}
 
 		bool IUtilityCommand.ValidateArguments(string[] args)
@@ -111,9 +125,10 @@ PROC:
 			return Parse(args) != null;
 		}
 
-		[Desc("SEED OUTPUT_DIR [--size=96] [--players=4] [--count=1]",
+		[Desc("SEED OUTPUT_DIR [--size=96] [--players=4] [--count=1] [--duel]",
 			"Generate free-for-all league maps from the classic generator (4-way rotational symmetry for 4 players). " +
-			"Valid maps are written to OUTPUT_DIR/ffa-<seed>; one JSON report line is printed per seed.")]
+			"Valid maps are written to OUTPUT_DIR/ffa-<seed>; one JSON report line is printed per seed. " +
+			"--duel writes OUTPUT_DIR/duel-<seed> with optional slots, free faction choice, and no bases for empty slots.")]
 		void IUtilityCommand.Run(Utility utility, string[] args)
 		{
 			var options = Parse(args);
@@ -139,7 +154,7 @@ PROC:
 				Generator = "classic",
 				Tileset = tileset,
 				Size = new Size(options.Size, options.Size),
-				Title = $"FFA League {seed}",
+				Title = Title(options, seed),
 				Author = "OpenRA",
 			};
 
@@ -169,11 +184,11 @@ PROC:
 			{
 				var map = generator.Generate(modData, args);
 				var builder = new LeagueMapBuilder(map, modData.DefaultRules);
-				builder.Convert(options.Players);
+				builder.Convert(options.Players, options.Duel);
 				reasons.AddRange(builder.Reasons);
 				spawns = builder.Spawns;
 				if (reasons.Count == 0)
-					directory = Save(map, options.OutputDir, seed);
+					directory = Save(map, options, seed);
 			}
 			catch (MapGenerationException e)
 			{
@@ -181,20 +196,23 @@ PROC:
 			}
 
 			return new GenerationReport(seed, tileset, [options.Size, options.Size], options.Players, reasons.Count == 0,
-				reasons.ToArray(), spawns.Select(s => new[] { s.X, s.Y }).ToArray(), directory);
+				reasons.ToArray(), spawns.Select(s => new[] { s.X, s.Y }).ToArray(), directory, options.Duel);
 		}
 
-		static string Save(Map map, string outputDir, int seed)
+		static string Title(Options options, int seed) => options.Duel ? $"Duel League {seed}" : $"FFA League {seed}";
+
+		static string Save(Map map, Options options, int seed)
 		{
-			map.Title = $"FFA League {seed}";
+			map.Title = Title(options, seed);
 			map.Author = "OpenRA";
 			map.Visibility = 0;
 			map.Categories = ["Conquest"];
-			map.RuleDefinitions = new MiniYaml("", MiniYaml.FromString(RulesYaml, "ffa-league-rules"));
+			var rules = options.Duel ? RulesYaml.Replace("	-SpawnStartingUnits:", "	-SpawnStartingUnits:" + DuelWorldRules) : RulesYaml;
+			map.RuleDefinitions = new MiniYaml("", MiniYaml.FromString(rules, "ffa-league-rules"));
 			map.FluentMessageDefinitions = new MiniYaml("map.ftl");
 			map.StagedMapFiles["map.ftl"] = Encoding.UTF8.GetBytes(MessagesFtl);
 
-			var directory = Path.GetFullPath(Path.Combine(outputDir, $"ffa-{seed}"));
+			var directory = Path.GetFullPath(Path.Combine(options.OutputDir, options.Duel ? $"duel-{seed}" : $"ffa-{seed}"));
 			if (Directory.Exists(directory))
 				Directory.Delete(directory, true);
 

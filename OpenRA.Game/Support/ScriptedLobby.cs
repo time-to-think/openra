@@ -25,7 +25,8 @@ namespace OpenRA
 			return lobby;
 		}
 
-		public static List<Order> BuildOrders(LaunchArguments launch, int controller, IEnumerable<string> botSlots, IEnumerable<string> botTypes)
+		public static List<Order> BuildOrders(LaunchArguments launch, int controller, IEnumerable<string> botSlots, IEnumerable<string> botTypes,
+			IEnumerable<string> factions = null)
 		{
 			var orders = new List<Order>();
 			if (launch.Spectate)
@@ -36,13 +37,17 @@ namespace OpenRA
 				foreach (var assignment in launch.Bots.Split(','))
 				{
 					var pair = assignment.Split(':');
-					if (pair.Length != 2 || !botSlots.Contains(pair[0]) || !slots.Add(pair[0]))
+					if (pair.Length is < 2 or > 3 || !botSlots.Contains(pair[0]) || !slots.Add(pair[0]))
 						throw new ArgumentException($"Invalid bot slot assignment '{assignment}'.");
 
 					if (!botTypes.Contains(pair[1]))
 						throw new ArgumentException($"Unknown bot type '{pair[1]}'.");
 
-					orders.Add(Order.Command($"slot_bot {pair[0]} {controller} {pair[1]}"));
+					if (pair.Length == 3 && (factions == null || !factions.Contains(pair[2])))
+						throw new ArgumentException($"Unknown faction '{pair[2]}'.");
+
+					var faction = pair.Length == 3 ? $" {pair[2]}" : "";
+					orders.Add(Order.Command($"slot_bot {pair[0]} {controller} {pair[1]}{faction}"));
 				}
 
 			orders.Add(Order.Command($"option gamespeed {launch.GameSpeed ?? "default"}"));
