@@ -101,7 +101,10 @@ namespace OpenRA
 				EliminatedTick = stats?.EliminatedTick,
 				AssetValue = stats?.AssetValue ?? 0,
 				Produced = stats?.Produced.ToArray() ?? [],
-				FirstEnemyBuildingDamageTick = stats?.FirstEnemyBuildingDamageTick
+				FirstEnemyBuildingDamageTick = stats?.FirstEnemyBuildingDamageTick,
+				Started = stats?.Started.ToArray() ?? [],
+				Cancelled = stats?.Cancelled.ToArray() ?? [],
+				Pending = stats?.Pending.ToArray() ?? []
 			};
 		}
 

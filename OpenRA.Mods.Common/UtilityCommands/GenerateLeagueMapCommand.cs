@@ -67,6 +67,7 @@ Player:
 		Type: external
 		Name: bot-duel-external
 		EnableEconomy: True
+	PolicyShadow:
 PROC:
 	Building:
 		Footprint: _X_ xxx X=X ===
@@ -201,16 +202,22 @@ PROC:
 
 		static string Title(Options options, int seed) => options.Duel ? $"Duel League {seed}" : $"FFA League {seed}";
 
+		internal static string Rules(bool duel) => duel
+			? RulesYaml.Replace("	-SpawnStartingUnits:", "	-SpawnStartingUnits:" + DuelWorldRules)
+				.Replace("PROC:", LeagueMapBotRules.PlayerRules + "PROC:")
+			: RulesYaml;
+
+		internal static string Messages(bool duel) => duel ? MessagesFtl + LeagueMapBotRules.Messages : MessagesFtl;
+
 		static string Save(Map map, Options options, int seed)
 		{
 			map.Title = Title(options, seed);
 			map.Author = "OpenRA";
 			map.Visibility = 0;
 			map.Categories = ["Conquest"];
-			var rules = options.Duel ? RulesYaml.Replace("	-SpawnStartingUnits:", "	-SpawnStartingUnits:" + DuelWorldRules) : RulesYaml;
-			map.RuleDefinitions = new MiniYaml("", MiniYaml.FromString(rules, "ffa-league-rules"));
+			map.RuleDefinitions = new MiniYaml("", MiniYaml.FromString(Rules(options.Duel), "ffa-league-rules"));
 			map.FluentMessageDefinitions = new MiniYaml("map.ftl");
-			map.StagedMapFiles["map.ftl"] = Encoding.UTF8.GetBytes(MessagesFtl);
+			map.StagedMapFiles["map.ftl"] = Encoding.UTF8.GetBytes(Messages(options.Duel));
 
 			var directory = Path.GetFullPath(Path.Combine(options.OutputDir, options.Duel ? $"duel-{seed}" : $"ffa-{seed}"));
 			if (Directory.Exists(directory))

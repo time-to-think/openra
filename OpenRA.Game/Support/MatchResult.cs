@@ -23,6 +23,9 @@ namespace OpenRA
 		int? EliminatedTick { get; }
 		int AssetValue { get; }
 		IReadOnlyList<MatchProducedUnit> Produced { get; }
+		IReadOnlyList<MatchProducedUnit> Started { get; }
+		IReadOnlyList<MatchProducedUnit> Cancelled { get; }
+		IReadOnlyList<string> Pending { get; }
 		int? FirstEnemyBuildingDamageTick { get; }
 	}
 
@@ -32,6 +35,9 @@ namespace OpenRA
 		public int AssetValue { get; init; }
 		public IReadOnlyList<MatchProducedUnit> Produced { get; init; } = [];
 		public int? FirstEnemyBuildingDamageTick { get; init; }
+		public IReadOnlyList<MatchProducedUnit> Started { get; init; } = [];
+		public IReadOnlyList<MatchProducedUnit> Cancelled { get; init; } = [];
+		public IReadOnlyList<string> Pending { get; init; } = [];
 	}
 
 	public sealed record MatchResult(string Map, int Seed, MatchPlayerResult[] Players, string EndReason,

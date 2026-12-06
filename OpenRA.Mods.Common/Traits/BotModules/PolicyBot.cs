@@ -70,6 +70,8 @@ namespace OpenRA.Mods.Common.Traits
 			Game.ScriptedMatchEnding += EndEpisode;
 		}
 
+		PolicyConnection Begin() => PolicyConnection.Begin(Slot, $"OPENRA_POLICY_PORT_{Slot}", "OPENRA_POLICY_PORT");
+
 		void IBot.QueueOrder(Order order) => player.World.IssueOrder(order);
 
 		void ITick.Tick(Actor self)
@@ -83,7 +85,7 @@ namespace OpenRA.Mods.Common.Traits
 				if (interval == 0)
 					interval = PolicyConnection.ReadSetting("OPENRA_POLICY_INTERVAL", 2);
 
-				connection ??= PolicyConnection.Begin(Slot);
+				connection ??= Begin();
 				var tick = world.WorldTick;
 				if (tick % interval != 0)
 					return;
@@ -112,21 +114,14 @@ namespace OpenRA.Mods.Common.Traits
 
 			try
 			{
-				connection ??= PolicyConnection.Begin(Slot);
-				var outcome = player.WinState switch
-				{
-					WinState.Won => "win",
-					WinState.Lost => "loss",
-					_ => "draw"
-				};
-
+				connection ??= Begin();
 				var finalObservation = economy != null && reason != "error"
 					? PolicyObservation.Create(player, connection.Episode, PolicyObservation.FindActors(player), rejectedOrders, economy)
 					: null;
 
 				connection.End(new EndFrame(
 					"end", DuelPolicyProtocol.Version, Slot, connection.Episode, world.WorldTick,
-					reason, outcome, rejectedOrders, finalObservation));
+					reason, Outcome(player), rejectedOrders, finalObservation));
 			}
 			catch (Exception e) when (IsPolicyError(e))
 			{
@@ -134,12 +129,19 @@ namespace OpenRA.Mods.Common.Traits
 			}
 		}
 
-		sealed record EndFrame(
+		internal sealed record EndFrame(
 			string Kind, int Version, string Slot, int Episode, int Tick, string Reason, string Outcome,
 			RejectedPolicyOrder[] RejectedOrders,
 			[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object FinalObservation);
 
-		static bool IsPolicyError(Exception e) =>
+		internal static string Outcome(Player player) => player.WinState switch
+		{
+			WinState.Won => "win",
+			WinState.Lost => "loss",
+			_ => "draw"
+		};
+
+		internal static bool IsPolicyError(Exception e) =>
 			e is IOException or InvalidDataException or JsonException or System.Net.Sockets.SocketException or OperationCanceledException;
 
 		void Fail(Exception error)

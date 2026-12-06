@@ -10,6 +10,8 @@
 #endregion
 
 using System;
+using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using OpenRA.Mods.Common.Traits;
 
@@ -18,11 +20,67 @@ namespace OpenRA.Test
 	[TestFixture]
 	sealed class GenerateLeagueMapCommandTest
 	{
-		static IUtilityCommand Command()
+		// The command is internal to the mod assembly, so it is accessed by name.
+		static readonly Type CommandType = typeof(SlotMapActorsInfo).Assembly.GetType("OpenRA.Mods.Common.UtilityCommands.GenerateLeagueMapCommand", true);
+
+		static IUtilityCommand Command() => (IUtilityCommand)Activator.CreateInstance(CommandType, true);
+
+		static string Invoke(string method, bool duel) =>
+			(string)CommandType.GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, [duel]);
+
+		static MiniYamlNode Player(bool duel) =>
+			MiniYaml.FromString(Invoke("Rules", duel), "test").Single(n => n.Key == "Player");
+
+		static MiniYamlNode Trait(MiniYamlNode player, string key) => player.Value.NodeWithKeyOrDefault(key);
+
+		static string[] Keys(MiniYamlNode trait, string field) => trait.Value.NodeWithKey(field).Value.Nodes.Select(n => n.Key).ToArray();
+
+		[TestCase(false)]
+		[TestCase(true)]
+		public void LeagueRulesIncludeShadow(bool duel)
 		{
-			// The command is internal to the mod assembly, so it is created by name.
-			var type = typeof(SlotMapActorsInfo).Assembly.GetType("OpenRA.Mods.Common.UtilityCommands.GenerateLeagueMapCommand", true);
-			return (IUtilityCommand)Activator.CreateInstance(type, true);
+			Assert.That(Trait(Player(duel), "PolicyShadow"), Is.Not.Null);
+		}
+
+		[Test]
+		public void DuelRulesDefineNormalVariants()
+		{
+			var player = Player(true);
+			Assert.That(Trait(player, "ModularBot@DuelNormalFull").Value.NodeWithKey("Type").Value.Value, Is.EqualTo("n-full"));
+			Assert.That(Trait(player, "ModularBot@DuelNormalGround").Value.NodeWithKey("Type").Value.Value, Is.EqualTo("n-ground"));
+			Assert.That(Trait(player, "ModularBot@DuelNormalInfantry").Value.NodeWithKey("Type").Value.Value, Is.EqualTo("n-inf"));
+			Assert.That(Trait(player, "GrantConditionOnBotOwner@duel-normal").Value.NodeWithKey("Condition").Value.Value, Is.EqualTo("enable-normal-ai"));
+			Assert.That(Trait(player, "GrantConditionOnBotOwner@duel-ground").Value.NodeWithKey("Bots").Value.Value, Is.EqualTo("n-ground"));
+			Assert.That(Trait(player, "GrantConditionOnBotOwner@duel-inf").Value.NodeWithKey("Bots").Value.Value, Is.EqualTo("n-inf"));
+
+			string[] airNaval = ["heli", "mh60", "mig", "yak", "ss", "msub", "dd", "ca", "pt"];
+			var ground = Keys(Trait(player, "UnitBuilderBotModule@duel-ground"), "UnitsToBuild");
+			Assert.That(ground, Has.Length.EqualTo(19));
+			Assert.That(ground.Intersect(airNaval), Is.Empty);
+			Assert.That(Keys(Trait(player, "UnitBuilderBotModule@duel-inf"), "UnitsToBuild"),
+				Is.EquivalentTo((string[])["e1", "e2", "e3", "apc", "ftrk", "harv"]));
+
+			var baseBuilder = Trait(player, "BaseBuilderBotModule@duel-ground");
+			string[] airNavalBuildings = ["afld", "afld.ukraine", "hpad", "spen", "syrd"];
+			string[] fields = ["BuildingLimits", "BuildingFractions", "BuildingDelays"];
+			foreach (var field in fields)
+				Assert.That(Keys(baseBuilder, field).Intersect(airNavalBuildings), Is.Empty, field);
+			Assert.That(baseBuilder.Value.NodeWithKey("TechTypes").Value.Value, Is.EqualTo("dome, atek, stek, fix"));
+			Assert.That(baseBuilder.Value.NodeWithKeyOrDefault("NavalProductionTypes"), Is.Null);
+
+			Assert.That(Trait(player, "UnitBuilderBotModule@normal").Value.NodeWithKey("RequiresCondition").Value.Value,
+				Is.EqualTo("enable-normal-ai && !duel-ground-ai && !duel-inf-ai"));
+			Assert.That(Trait(player, "BaseBuilderBotModule@normal").Value.NodeWithKey("RequiresCondition").Value.Value,
+				Is.EqualTo("enable-normal-ai && !duel-ground-ai"));
+			Assert.That(Invoke("Messages", true), Does.Contain("bot-duel-n-ground ="));
+		}
+
+		[Test]
+		public void FreeForAllRulesOmitDuelBots()
+		{
+			var player = Player(false);
+			Assert.That(player.Value.Nodes.Select(n => n.Key), Has.None.Contains("Duel").And.None.Contains("duel-"));
+			Assert.That(Invoke("Messages", false), Does.Not.Contain("n-full"));
 		}
 
 		[TestCase(true, "--generate-league-map", "1", "out")]

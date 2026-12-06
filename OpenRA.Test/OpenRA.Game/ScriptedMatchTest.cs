@@ -111,5 +111,35 @@ namespace OpenRA.Test
 			Assert.That(won.GetProperty("eliminatedTick").ValueKind, Is.EqualTo(JsonValueKind.Null));
 			Assert.That(won.GetProperty("produced").GetArrayLength(), Is.Zero);
 		}
+
+		[Test]
+		public void SerializesProductionLog()
+		{
+			var player = new MatchPlayerResult("Multi2", "n-inf", "soviet", "lost")
+			{
+				Started = [new(10, "e1"), new(12, "e3")],
+				Cancelled = [new(20, "e3")],
+				Pending = ["harv"]
+			};
+			var result = new MatchResult("map", 2, [player, new("Multi3", "rush", "soviet", "won")], "gameover", 50, 2, -5);
+			using var json = JsonDocument.Parse(result.Serialize());
+			var lost = json.RootElement.GetProperty("players")[0];
+			Assert.That(lost.GetProperty("started")[1].GetProperty("tick").GetInt32(), Is.EqualTo(12));
+			Assert.That(lost.GetProperty("started")[1].GetProperty("type").GetString(), Is.EqualTo("e3"));
+			Assert.That(lost.GetProperty("cancelled")[0].GetProperty("type").GetString(), Is.EqualTo("e3"));
+			Assert.That(lost.GetProperty("pending")[0].GetString(), Is.EqualTo("harv"));
+			var won = json.RootElement.GetProperty("players")[1];
+			Assert.That(won.GetProperty("started").GetArrayLength(), Is.Zero);
+			Assert.That(won.GetProperty("cancelled").GetArrayLength(), Is.Zero);
+			Assert.That(won.GetProperty("pending").GetArrayLength(), Is.Zero);
+		}
+
+		[Test]
+		public void AcceptsDuelBotTypes()
+		{
+			var launch = new LaunchArguments(new Arguments("Launch.Bots=Multi0:n-ground,Multi1:n-inf:soviet"));
+			var orders = ScriptedLobby.BuildOrders(launch, 0, ["Multi0", "Multi1"], ["n-full", "n-ground", "n-inf"], ["allies", "soviet"]);
+			Assert.That(orders.Select(o => o.TargetString), Does.Contain("slot_bot Multi1 0 n-inf soviet"));
+		}
 	}
 }

@@ -1,0 +1,137 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+namespace OpenRA.Mods.Common.UtilityCommands
+{
+	/// <summary>Duel map bot variants of the RA normal bot, restricted to ground or infantry-centric production.</summary>
+	static class LeagueMapBotRules
+	{
+		// Player trait overrides appended to the Player section of duel map rules.
+		public const string PlayerRules = @"	ModularBot@DuelNormalFull:
+		Name: bot-duel-n-full
+		Type: n-full
+	ModularBot@DuelNormalGround:
+		Name: bot-duel-n-ground
+		Type: n-ground
+	ModularBot@DuelNormalInfantry:
+		Name: bot-duel-n-inf
+		Type: n-inf
+	GrantConditionOnBotOwner@duel-normal:
+		Condition: enable-normal-ai
+		Bots: n-full, n-ground, n-inf
+	GrantConditionOnBotOwner@duel-ground:
+		Condition: duel-ground-ai
+		Bots: n-ground
+	GrantConditionOnBotOwner@duel-inf:
+		Condition: duel-inf-ai
+		Bots: n-inf
+	BaseBuilderBotModule@normal:
+		RequiresCondition: enable-normal-ai && !duel-ground-ai
+	BaseBuilderBotModule@duel-ground:
+		RequiresCondition: duel-ground-ai
+		MinimumExcessPower: 0
+		MaximumExcessPower: 200
+		ExcessPowerIncrement: 40
+		ExcessPowerIncreaseThreshold: 4
+		ConstructionYardTypes: fact
+		RefineryTypes: proc
+		InititalMinimumRefineryCount: 0
+		AdditionalMinimumRefineryCount: 2
+		ExpansionTolerate: 1,2
+		PowerTypes: powr,apwr
+		TechTypes: dome, atek, stek, fix
+		ProductionTypes: barr,tent,weap
+		NewProductionCashThreshold: 8000
+		SiloTypes: silo
+		DefenseTypes: hbox,pbox,gun,ftur,tsla,agun,sam
+		BuildingLimits:
+			barr: 7
+			tent: 7
+			dome: 1
+			weap: 4
+			atek: 1
+			stek: 1
+			fix: 1
+		BuildingFractions:
+			powr: 1
+			proc: 1
+			tent: 3
+			barr: 3
+			kenn: 1
+			dome: 1
+			weap: 4
+			pbox: 9
+			gun: 9
+			ftur: 10
+			tsla: 5
+			gap: 2
+			fix: 1
+			agun: 5
+			sam: 1
+			atek: 1
+			stek: 1
+			mslo: 1
+		BuildingDelays:
+			dome: 6000
+			fix: 3000
+			pbox: 1500
+			gun: 2000
+			ftur: 1500
+			tsla: 2800
+			kenn: 7000
+			atek: 9000
+			stek: 9000
+	UnitBuilderBotModule@normal:
+		RequiresCondition: enable-normal-ai && !duel-ground-ai && !duel-inf-ai
+	UnitBuilderBotModule@duel-ground:
+		RequiresCondition: duel-ground-ai
+		UnitsToBuild:
+			e1: 65
+			e2: 15
+			e3: 30
+			e4: 15
+			e7: 1
+			dog: 15
+			shok: 15
+			harv: 15
+			apc: 30
+			jeep: 20
+			arty: 15
+			v2rl: 40
+			ftrk: 30
+			1tnk: 40
+			2tnk: 50
+			3tnk: 50
+			4tnk: 25
+			ttnk: 25
+			stnk: 5
+		UnitLimits:
+			dog: 4
+			harv: 8
+			jeep: 4
+			ftrk: 4
+	UnitBuilderBotModule@duel-inf:
+		RequiresCondition: duel-inf-ai
+		UnitsToBuild:
+			e1: 65
+			e2: 15
+			e3: 30
+			harv: 15
+			apc: 30
+			ftrk: 30
+		UnitLimits:
+			harv: 8
+			ftrk: 4
+";
+
+		public const string Messages = "bot-duel-n-full = Normal (full)\nbot-duel-n-ground = Normal (ground)\nbot-duel-n-inf = Normal (infantry)\n";
+	}
+}

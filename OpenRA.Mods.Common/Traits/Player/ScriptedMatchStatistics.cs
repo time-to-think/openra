@@ -10,6 +10,7 @@
 #endregion
 
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 
@@ -22,15 +23,22 @@ namespace OpenRA.Mods.Common.Traits
 		public override object Create(ActorInitializer init) { return new ScriptedMatchStatistics(init.Self); }
 	}
 
-	public class ScriptedMatchStatistics : IScriptedMatchStatistics, INotifyOtherProduction, INotifyAppliedDamage, INotifyWinStateChanged
+	public class ScriptedMatchStatistics : IScriptedMatchStatistics, ITick, INotifyOtherProduction, INotifyAppliedDamage, INotifyWinStateChanged
 	{
 		readonly Actor self;
 		readonly List<MatchProducedUnit> produced = [];
+		readonly List<MatchProducedUnit> started = [];
+		readonly List<MatchProducedUnit> cancelled = [];
+		HashSet<ProductionItem> queued = [];
+		HashSet<ProductionItem> scratch = [];
 		PlayerResources resources;
 
 		public int? EliminatedTick { get; private set; }
 		public int? FirstEnemyBuildingDamageTick { get; private set; }
 		public IReadOnlyList<MatchProducedUnit> Produced => produced;
+		public IReadOnlyList<MatchProducedUnit> Started => started;
+		public IReadOnlyList<MatchProducedUnit> Cancelled => cancelled;
+		public IReadOnlyList<string> Pending => OwnQueues().SelectMany(q => q.AllQueued()).Select(i => i.Item).ToArray();
 
 		public ScriptedMatchStatistics(Actor self)
 		{
@@ -49,6 +57,26 @@ namespace OpenRA.Mods.Common.Traits
 
 				return value;
 			}
+		}
+
+		IEnumerable<ProductionQueue> OwnQueues() =>
+			self.World.ActorsWithTrait<ProductionQueue>().Where(q => q.Actor.Owner == self.Owner).Select(q => q.Trait);
+
+		void ITick.Tick(Actor self)
+		{
+			// Diff queued item objects each tick: new objects started, vanished unfinished objects were cancelled.
+			var tick = self.World.WorldTick;
+			scratch.Clear();
+			foreach (var queue in OwnQueues())
+				foreach (var item in queue.AllQueued())
+					if (scratch.Add(item) && !queued.Contains(item))
+						started.Add(new MatchProducedUnit(tick, item.Item));
+
+			foreach (var item in queued)
+				if (!scratch.Contains(item) && !item.Done)
+					cancelled.Add(new MatchProducedUnit(tick, item.Item));
+
+			(queued, scratch) = (scratch, queued);
 		}
 
 		void INotifyOtherProduction.UnitProducedByOther(Actor self, Actor producer, Actor produced, string productionType, TypeDictionary init)
