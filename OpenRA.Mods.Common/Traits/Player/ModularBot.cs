@@ -60,6 +60,16 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			this.info = info;
 			world = init.World;
+
+			// Mirrors the activation in Player: the player actor's remaining traits are created, enabling the modules,
+			// before Activate restores the shared stream.
+			var owner = init.Self.Owner;
+			if (owner.IsBot && owner.BotType == info.Type && Game.IsHost && !world.IsReplay)
+			{
+				privateRandom = PolicyBridgeBotModule.PrivateRandomFor(owner, init.Self.Info);
+				if (privateRandom != null)
+					sharedRandom = world.ExchangeLocalRandom(privateRandom);
+			}
 		}
 
 		// Called by the host's player creation code
@@ -67,6 +77,12 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			// Bot logic is not allowed to affect world state, and can only act by issuing orders
 			// These orders are recorded in the replay, so bots shouldn't be enabled during replays
+			if (sharedRandom != null)
+			{
+				world.ExchangeLocalRandom(sharedRandom);
+				sharedRandom = null;
+			}
+
 			if (p.World.IsReplay)
 				return;
 
@@ -76,7 +92,6 @@ namespace OpenRA.Mods.Common.Traits
 			OrderCapture = BotOrderCapture.Create(p);
 			tickModules = p.PlayerActor.TraitsImplementing<IBotTick>().ToArray();
 			attackResponseModules = p.PlayerActor.TraitsImplementing<IBotRespondToAttack>().ToArray();
-			privateRandom = PolicyBridgeBotModule.PrivateRandomFor(p);
 			foreach (var ibe in p.PlayerActor.TraitsImplementing<IBotEnabled>())
 				RunModule(ibe, () => ibe.BotEnabled(this));
 		}
@@ -84,7 +99,8 @@ namespace OpenRA.Mods.Common.Traits
 		// A relay bot's native modules draw from a private stream, so withholding their orders leaves the shared
 		// local stream, and with it every other bot's decisions, as if the modules were absent.
 		// The policy bridge itself keeps the shared stream.
-		MersenneTwister privateRandom;
+		readonly MersenneTwister privateRandom;
+		MersenneTwister sharedRandom;
 
 		void RunModule(object module, Action action)
 		{

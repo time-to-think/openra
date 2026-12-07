@@ -50,10 +50,15 @@ namespace OpenRA.Mods.Common.Traits
 			exchange = new PolicyExchange(player, true, player.World.IssueOrder);
 		}
 
-		// Seeded from the scripted seed and the player slot so a relay seat's native modules replay deterministically.
-		internal static MersenneTwister PrivateRandomFor(Player player)
+		// Decided from rules alone, because the modules draw random numbers as soon as the bot owner conditions enable them,
+		// before the bot is activated. Seeded from the scripted seed and the player slot.
+		internal static MersenneTwister PrivateRandomFor(Player player, ActorInfo playerActor)
 		{
-			if (player.World.IsReplay || !player.PlayerActor.TraitsImplementing<PolicyBridgeBotModule>().Any(m => !m.IsTraitDisabled && m.Info.RelayBotOrders))
+			var granted = playerActor.TraitInfos<GrantConditionOnBotOwnerInfo>()
+				.Where(g => g.Bots.Contains(player.BotType))
+				.ToDictionary(g => g.Condition, _ => 1);
+
+			if (!playerActor.TraitInfos<PolicyBridgeBotModuleInfo>().Any(m => m.RelayBotOrders && (m.RequiresCondition == null || m.RequiresCondition.Evaluate(granted))))
 				return null;
 
 			return player.World.CreatePrivateLocalRandom(player.PlayerReference.Name);
