@@ -136,6 +136,8 @@ namespace OpenRA.Mods.Common.Traits
 		internal BotVisibleTargetsOnly FogFilter;
 
 		List<Actor> unitsHangingAroundTheBase = [];
+		internal int NextSquadId;
+		internal IReadOnlyList<Actor> BasePool => unitsHangingAroundTheBase;
 		CPos initialBaseCenter;
 
 		Actor protectFrom;

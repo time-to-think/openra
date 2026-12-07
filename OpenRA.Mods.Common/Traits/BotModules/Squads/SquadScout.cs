@@ -46,6 +46,8 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 			return true;
 		}
 
+		internal static CPos? ScoutCell(Squad squad) => ScoutCells.TryGetValue(squad, out var cell) ? cell.Value : null;
+
 		/// <summary>Map spawn points, which are public information to every player.</summary>
 		internal static CPos[] SpawnPoints(Map map) => MapSpawns.GetValue(map, m => m.ActorDefinitions
 			.Where(n => n.Value.Value == "mpspawn")

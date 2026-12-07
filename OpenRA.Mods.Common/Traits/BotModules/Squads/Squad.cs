@@ -40,6 +40,9 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 		/// </summary>
 		internal Actor TargetActor;
 
+		// Label-only identifier for policy observations; never read by bot decisions.
+		internal readonly int Id;
+
 		public Squad(IBot bot, SquadManagerBotModule squadManager, SquadType type)
 			: this(bot, squadManager, type, default) { }
 
@@ -50,6 +53,7 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 			World = bot.Player.PlayerActor.World;
 			Random = World.LocalRandom;
 			Type = type;
+			Id = squadManager.NextSquadId++;
 			SetActorToTarget(target);
 			FuzzyStateMachine = new StateMachine();
 
