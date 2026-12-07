@@ -39,6 +39,7 @@ namespace OpenRA.Mods.Common.Traits
 			if (PolicyTokens.Enabled)
 			{
 				var power = player.PlayerActor.TraitOrDefault<PowerManager>();
+				var stats = player.PlayerActor.TraitOrDefault<PlayerStatistics>();
 				return new
 				{
 					cash = wallet?.Cash ?? 0,
@@ -49,7 +50,9 @@ namespace OpenRA.Mods.Common.Traits
 					queues,
 					harvesterDeliveries,
 					supportPowers = PolicyCommands.SupportPowersView(player),
-					power = new { provided = power?.PowerProvided ?? 0, drained = power?.PowerDrained ?? 0 }
+					power = new { provided = power?.PowerProvided ?? 0, drained = power?.PowerDrained ?? 0 },
+					killsCost = stats?.KillsCost ?? 0,
+					deathsCost = stats?.DeathsCost ?? 0
 				};
 			}
 
