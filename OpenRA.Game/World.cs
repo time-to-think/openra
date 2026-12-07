@@ -49,7 +49,28 @@ namespace OpenRA
 		public Session LobbyInfo => OrderManager.LobbyInfo;
 
 		public readonly MersenneTwister SharedRandom;
-		public readonly MersenneTwister LocalRandom;
+		public MersenneTwister LocalRandom { get; private set; }
+
+		// Lets a bot whose orders are withheld draw from a private stream so it leaves the shared local stream untouched.
+		public MersenneTwister ExchangeLocalRandom(MersenneTwister random)
+		{
+			var previous = LocalRandom;
+			LocalRandom = random;
+			return previous;
+		}
+
+		public MersenneTwister CreatePrivateLocalRandom(string key)
+		{
+			if (Type != WorldType.Regular || Game.ScriptedSeed is not int seed)
+				return new MersenneTwister();
+
+			var hash = 17;
+			foreach (var c in key)
+				hash = unchecked(hash * 31 + c);
+
+			return new MersenneTwister(unchecked(seed ^ hash));
+		}
+
 		public LongBitSet<PlayerBitMask> AllPlayersMask = default;
 		public readonly LongBitSet<PlayerBitMask> NoPlayersMask = default;
 

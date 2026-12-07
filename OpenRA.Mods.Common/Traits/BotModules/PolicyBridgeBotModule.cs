@@ -9,6 +9,8 @@
  */
 #endregion
 
+using System.Linq;
+using OpenRA.Support;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.Common.Traits
@@ -46,6 +48,15 @@ namespace OpenRA.Mods.Common.Traits
 			}
 
 			exchange = new PolicyExchange(player, true, player.World.IssueOrder);
+		}
+
+		// Seeded from the scripted seed and the player slot so a relay seat's native modules replay deterministically.
+		internal static MersenneTwister PrivateRandomFor(Player player)
+		{
+			if (player.World.IsReplay || !player.PlayerActor.TraitsImplementing<PolicyBridgeBotModule>().Any(m => !m.IsTraitDisabled && m.Info.RelayBotOrders))
+				return null;
+
+			return player.World.CreatePrivateLocalRandom(player.PlayerReference.Name);
 		}
 
 		void IBotTick.BotTick(IBot bot) => exchange?.Tick(bot.Player.World);

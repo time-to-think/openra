@@ -76,8 +76,33 @@ namespace OpenRA.Mods.Common.Traits
 			OrderCapture = BotOrderCapture.Create(p);
 			tickModules = p.PlayerActor.TraitsImplementing<IBotTick>().ToArray();
 			attackResponseModules = p.PlayerActor.TraitsImplementing<IBotRespondToAttack>().ToArray();
+			privateRandom = PolicyBridgeBotModule.PrivateRandomFor(p);
 			foreach (var ibe in p.PlayerActor.TraitsImplementing<IBotEnabled>())
-				ibe.BotEnabled(this);
+				RunModule(ibe, () => ibe.BotEnabled(this));
+		}
+
+		// A relay bot's native modules draw from a private stream, so withholding their orders leaves the shared
+		// local stream, and with it every other bot's decisions, as if the modules were absent.
+		// The policy bridge itself keeps the shared stream.
+		MersenneTwister privateRandom;
+
+		void RunModule(object module, Action action)
+		{
+			if (privateRandom == null || module is PolicyBridgeBotModule)
+			{
+				action();
+				return;
+			}
+
+			var shared = world.ExchangeLocalRandom(privateRandom);
+			try
+			{
+				action();
+			}
+			finally
+			{
+				world.ExchangeLocalRandom(shared);
+			}
 		}
 
 		internal BotFogAudit FogAudit { get; private set; }
@@ -105,7 +130,7 @@ namespace OpenRA.Mods.Common.Traits
 				{
 					foreach (var t in tickModules)
 						if (t.IsTraitEnabled())
-							t.BotTick(this);
+							RunModule(t, () => t.BotTick(this));
 				});
 			}
 
@@ -125,7 +150,7 @@ namespace OpenRA.Mods.Common.Traits
 				{
 					foreach (var t in attackResponseModules)
 						if (t.IsTraitEnabled())
-							t.RespondToAttack(this, self, e);
+							RunModule(t, () => t.RespondToAttack(this, self, e));
 				});
 			}
 		}
