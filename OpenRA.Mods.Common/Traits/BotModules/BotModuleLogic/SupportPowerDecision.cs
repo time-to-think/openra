@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using OpenRA.Primitives;
@@ -63,7 +64,7 @@ namespace OpenRA.Mods.Common.Traits
 		}
 
 		/// <summary>Evaluates the attractiveness of a position according to all considerations.</summary>
-		public int GetAttractiveness(WPos pos, Player firedBy)
+		public int GetAttractiveness(WPos pos, Player firedBy, Func<IEnumerable<Actor>, IEnumerable<Actor>> filterActors = null)
 		{
 			var answer = 0;
 			var world = firedBy.World;
@@ -77,6 +78,8 @@ namespace OpenRA.Mods.Common.Traits
 				var radiusToUse = new WDist(consideration.CheckRadius.Length);
 
 				var checkActors = world.FindActorsInCircle(pos, radiusToUse);
+				if (filterActors != null)
+					checkActors = filterActors(checkActors);
 				foreach (var scrutinized in checkActors)
 					answer += consideration.GetAttractiveness(scrutinized, firedBy.RelationshipWith(scrutinized.Owner), firedBy);
 

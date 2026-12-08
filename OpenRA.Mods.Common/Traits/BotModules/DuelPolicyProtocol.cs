@@ -20,7 +20,7 @@ namespace OpenRA.Mods.Common.Traits
 	public static class DuelPolicyProtocol
 	{
 		public const int Version = 1;
-		public const int MaxOrders = 64;
+		public const int MaxOrders = 512;
 
 		static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 

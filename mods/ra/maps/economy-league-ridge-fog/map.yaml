@@ -1,0 +1,374 @@
+MapFormat: 12
+
+RequiresMod: ra
+
+Title: Economy League: Ridge (Fog)
+
+Author: OpenRA
+
+Tileset: TEMPERAT
+
+MapSize: 43,31
+
+Bounds: 1,1,41,29
+
+Visibility: 0
+
+Categories: Conquest
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: allies
+	PlayerReference@Multi0:
+		Name: Multi0
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 6,11
+		Enemies: Multi1
+	PlayerReference@Multi1:
+		Name: Multi1
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: soviet
+		HomeLocation: 36,11
+		Enemies: Multi0
+
+Actors:
+	Multi0Yard: fact
+		Owner: Multi0
+		Location: 5,10
+	Multi0Power: powr
+		Owner: Multi0
+		Location: 9,10
+	Multi0Barracks: barr
+		Owner: Multi0
+		Location: 12,12
+	Multi0Refinery: proc
+		Owner: Multi0
+		Location: 7,15
+		FreeActor: False
+	Multi0Harvester: harv
+		Owner: Multi0
+		Location: 8,19
+		Facing: 512
+	Multi1Yard: fact
+		Owner: Multi1
+		Location: 35,10
+	Multi1Power: powr
+		Owner: Multi1
+		Location: 32,10
+	Multi1Barracks: barr
+		Owner: Multi1
+		Location: 29,12
+	Multi1Refinery: proc
+		Owner: Multi1
+		Location: 33,15
+		FreeActor: False
+	Multi1Harvester: harv
+		Owner: Multi1
+		Location: 34,19
+		Facing: 512
+	Tree0: t01
+		Owner: Neutral
+		Location: 16,2
+	Tree1: t01
+		Owner: Neutral
+		Location: 16,3
+	Tree2: t01
+		Owner: Neutral
+		Location: 16,4
+	Tree3: t01
+		Owner: Neutral
+		Location: 16,5
+	Tree4: t01
+		Owner: Neutral
+		Location: 16,6
+	Tree5: t01
+		Owner: Neutral
+		Location: 16,18
+	Tree6: t01
+		Owner: Neutral
+		Location: 16,19
+	Tree7: t01
+		Owner: Neutral
+		Location: 16,20
+	Tree8: t01
+		Owner: Neutral
+		Location: 16,21
+	Tree9: t01
+		Owner: Neutral
+		Location: 16,22
+	Tree10: t01
+		Owner: Neutral
+		Location: 17,2
+	Tree11: t01
+		Owner: Neutral
+		Location: 17,3
+	Tree12: t01
+		Owner: Neutral
+		Location: 17,4
+	Tree13: t01
+		Owner: Neutral
+		Location: 17,5
+	Tree14: t01
+		Owner: Neutral
+		Location: 17,6
+	Tree15: t01
+		Owner: Neutral
+		Location: 17,18
+	Tree16: t01
+		Owner: Neutral
+		Location: 17,19
+	Tree17: t01
+		Owner: Neutral
+		Location: 17,20
+	Tree18: t01
+		Owner: Neutral
+		Location: 17,21
+	Tree19: t01
+		Owner: Neutral
+		Location: 17,22
+	Tree20: t02
+		Owner: Neutral
+		Location: 18,8
+	Tree21: t02
+		Owner: Neutral
+		Location: 18,9
+	Tree22: t02
+		Owner: Neutral
+		Location: 18,10
+	Tree23: t02
+		Owner: Neutral
+		Location: 18,11
+	Tree24: t02
+		Owner: Neutral
+		Location: 18,12
+	Tree25: t02
+		Owner: Neutral
+		Location: 18,25
+	Tree26: t02
+		Owner: Neutral
+		Location: 18,26
+	Tree27: t02
+		Owner: Neutral
+		Location: 19,8
+	Tree28: t02
+		Owner: Neutral
+		Location: 19,9
+	Tree29: t02
+		Owner: Neutral
+		Location: 19,10
+	Tree30: t02
+		Owner: Neutral
+		Location: 19,11
+	Tree31: t02
+		Owner: Neutral
+		Location: 19,12
+	Tree32: t02
+		Owner: Neutral
+		Location: 19,25
+	Tree33: t02
+		Owner: Neutral
+		Location: 19,26
+	Tree34: t03
+		Owner: Neutral
+		Location: 20,12
+	Tree35: t03
+		Owner: Neutral
+		Location: 20,13
+	Tree36: t03
+		Owner: Neutral
+		Location: 20,14
+	Tree37: t03
+		Owner: Neutral
+		Location: 20,15
+	Tree38: t03
+		Owner: Neutral
+		Location: 20,16
+	Tree39: t03
+		Owner: Neutral
+		Location: 21,12
+	Tree40: t03
+		Owner: Neutral
+		Location: 21,13
+	Tree41: t03
+		Owner: Neutral
+		Location: 21,14
+	Tree42: t03
+		Owner: Neutral
+		Location: 21,15
+	Tree43: t03
+		Owner: Neutral
+		Location: 21,16
+	Tree44: t03
+		Owner: Neutral
+		Location: 22,12
+	Tree45: t03
+		Owner: Neutral
+		Location: 22,13
+	Tree46: t03
+		Owner: Neutral
+		Location: 22,14
+	Tree47: t03
+		Owner: Neutral
+		Location: 22,15
+	Tree48: t03
+		Owner: Neutral
+		Location: 22,16
+	Tree49: t02
+		Owner: Neutral
+		Location: 23,8
+	Tree50: t02
+		Owner: Neutral
+		Location: 23,9
+	Tree51: t02
+		Owner: Neutral
+		Location: 23,10
+	Tree52: t02
+		Owner: Neutral
+		Location: 23,11
+	Tree53: t02
+		Owner: Neutral
+		Location: 23,12
+	Tree54: t02
+		Owner: Neutral
+		Location: 23,25
+	Tree55: t02
+		Owner: Neutral
+		Location: 23,26
+	Tree56: t02
+		Owner: Neutral
+		Location: 24,8
+	Tree57: t02
+		Owner: Neutral
+		Location: 24,9
+	Tree58: t02
+		Owner: Neutral
+		Location: 24,10
+	Tree59: t02
+		Owner: Neutral
+		Location: 24,11
+	Tree60: t02
+		Owner: Neutral
+		Location: 24,12
+	Tree61: t02
+		Owner: Neutral
+		Location: 24,25
+	Tree62: t02
+		Owner: Neutral
+		Location: 24,26
+	Tree63: t01
+		Owner: Neutral
+		Location: 25,2
+	Tree64: t01
+		Owner: Neutral
+		Location: 25,3
+	Tree65: t01
+		Owner: Neutral
+		Location: 25,4
+	Tree66: t01
+		Owner: Neutral
+		Location: 25,5
+	Tree67: t01
+		Owner: Neutral
+		Location: 25,6
+	Tree68: t01
+		Owner: Neutral
+		Location: 25,18
+	Tree69: t01
+		Owner: Neutral
+		Location: 25,19
+	Tree70: t01
+		Owner: Neutral
+		Location: 25,20
+	Tree71: t01
+		Owner: Neutral
+		Location: 25,21
+	Tree72: t01
+		Owner: Neutral
+		Location: 25,22
+	Tree73: t01
+		Owner: Neutral
+		Location: 26,2
+	Tree74: t01
+		Owner: Neutral
+		Location: 26,3
+	Tree75: t01
+		Owner: Neutral
+		Location: 26,4
+	Tree76: t01
+		Owner: Neutral
+		Location: 26,5
+	Tree77: t01
+		Owner: Neutral
+		Location: 26,6
+	Tree78: t01
+		Owner: Neutral
+		Location: 26,18
+	Tree79: t01
+		Owner: Neutral
+		Location: 26,19
+	Tree80: t01
+		Owner: Neutral
+		Location: 26,20
+	Tree81: t01
+		Owner: Neutral
+		Location: 26,21
+	Tree82: t01
+		Owner: Neutral
+		Location: 26,22
+
+Rules:
+	World:
+		-MapStartingLocations:
+		-SpawnStartingUnits:
+		ResourceLayer:
+			RecalculateResourceDensity: False
+		CrateSpawner:
+			CheckboxEnabled: False
+			CheckboxLocked: True
+			CheckboxVisible: False
+		MapOptions:
+			ShortGameCheckboxEnabled: True
+			ShortGameCheckboxLocked: True
+			ShortGameCheckboxVisible: False
+		TimeLimitManager:
+			TimeLimitDefault: 0
+			TimeLimitLocked: True
+			TimeLimitDropdownVisible: False
+	Player:
+		MissionObjectives:
+			EndScriptedMatchAtFrameEnd: True
+		Shroud:
+			FogCheckboxEnabled: True
+			FogCheckboxLocked: True
+			FogCheckboxVisible: False
+			ExploredMapCheckboxEnabled: False
+			ExploredMapCheckboxLocked: True
+			ExploredMapCheckboxVisible: False
+		PlayerResources:
+			SelectableCash: 4000
+			DefaultCash: 4000
+			DefaultCashDropdownLocked: True
+			DefaultCashDropdownVisible: False
+		ClassicProductionQueue@Building:
+			PayUpFront: True
+		ClassicProductionQueue@Infantry:
+			PayUpFront: True
+		ClassicProductionQueue@Vehicle:
+			PayUpFront: True
+		PolicyBot@external:
+			Type: external
+			Name: bot-duel-external
+			EnableEconomy: True
+	PROC:
+		Building:
+			Footprint: _X_ xxx X=X ===
+
+FluentMessages: map.ftl

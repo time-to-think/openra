@@ -83,6 +83,7 @@ namespace OpenRA.Mods.Common.Traits
 		int updateResourceMapIndex = 0;
 		int updateResourceMapInterval;
 		bool firstTick = true;
+		BotVisibleTargetsOnly fogFilter;
 
 		public ResourceMapBotModule(Actor self, ResourceMapBotModuleInfo info)
 		{
@@ -101,6 +102,7 @@ namespace OpenRA.Mods.Common.Traits
 			if (firstTick)
 			{
 				resourceLayer = world.WorldActor.TraitOrDefault<IResourceLayer>();
+				fogFilter = bot.Player.PlayerActor.TraitOrDefault<BotVisibleTargetsOnly>();
 				updateResourceMapInterval = world.LocalRandom.Next(Info.UpdateResourceMapInverval, Info.UpdateResourceMapInverval << 1);
 
 				if (resourceMapIndices == null && resourceLayer != null)
@@ -186,7 +188,7 @@ namespace OpenRA.Mods.Common.Traits
 			var resourceCreatorLocs = world.FindActorsInCircle(world.Map.CenterOfCell(indice.IndiceCenter), WDist.FromCells(indiceResourceScanRadius))
 				.Where(a =>
 				{
-					if (a.Owner.RelationshipWith(player) == PlayerRelationship.Enemy)
+					if (a.Owner.RelationshipWith(player) == PlayerRelationship.Enemy && BotFog.Allows(fogFilter, "resourcemap.indice-threat", a))
 					{
 						if (Info.EnemyBaseBuildingTypes.Contains(a.Info.Name))
 							highThreatEnemyCount++;

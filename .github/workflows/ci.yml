@@ -8,7 +8,6 @@ on:
     branches: [ bleed, develop, 'prep-*' ]
     paths-ignore:
       - '*.md'
-      - '*.py'
 
 permissions:
   contents: read  #  to fetch code (actions/checkout)
@@ -59,6 +58,29 @@ jobs:
           .\make.ps1 check
           .\make.ps1 tests
 
+      - name: Install Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Test Model Arena
+        run: python -B -m unittest discover -s model_arena/tests -v
+
+      - name: Run Headless Model Arena
+        timeout-minutes: 5
+        run: python -B -m model_arena.tests.arena_smoke
+
+      - name: Install ONNX Model Arena Dependencies
+        run: |
+          python -m pip install --only-binary=:all: -r model_arena/requirements-onnx.txt
+
+      - name: Test ONNX Model Arena
+        run: python -B -m unittest discover -s model_arena/tests -v
+
+      - name: Run Headless ONNX Model Arena
+        timeout-minutes: 5
+        run: python -B -m model_arena.tests.arena_smoke --onnx
+
       - name: Check Mods
         run: |
           choco install lua --version 5.1.5.52 --no-progress
@@ -66,3 +88,48 @@ jobs:
           $ENV:TREAT_WARNINGS_AS_ERRORS = "true"
           .\make.ps1 check-scripts
           .\make.ps1 test
+
+  macos:
+    name: ${{ matrix.runner }} (.NET 10.0)
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@v7
+
+      - name: Install .NET 10.0
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check Code
+        run: |
+          make check
+          make tests
+
+      - name: Install Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Test Model Arena
+        run: python -B -m unittest discover -s model_arena/tests -v
+
+      - name: Run Headless Model Arena
+        timeout-minutes: 5
+        run: python -B -m model_arena.tests.arena_smoke
+
+      - name: Install ONNX Model Arena Dependencies
+        run: |
+          python -m pip install --only-binary=:all: -r model_arena/requirements-onnx.txt
+
+      - name: Test ONNX Model Arena
+        run: python -B -m unittest discover -s model_arena/tests -v
+
+      - name: Run Headless ONNX Model Arena
+        timeout-minutes: 5
+        run: python -B -m model_arena.tests.arena_smoke --onnx

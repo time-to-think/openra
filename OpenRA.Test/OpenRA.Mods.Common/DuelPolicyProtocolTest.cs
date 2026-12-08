@@ -117,6 +117,23 @@ namespace OpenRA.Test
 			Assert.Throws<JsonException>(() => DuelPolicyProtocol.ParseAction(Encoding.UTF8.GetBytes(Line), 1, 0));
 		}
 
+		// A relay seat forwards every order its bot issued in one tick, which can exceed 64.
+		[Test]
+		public void AcceptsMaximalMoveActionWithinLineLimit()
+		{
+			var line = DuelPolicyProtocol.SerializeFrame(new
+			{
+				kind = "action",
+				version = 1,
+				episode = 1,
+				tick = 2,
+				orders = Enumerable.Range(0, DuelPolicyProtocol.MaxOrders)
+					.Select(i => new DuelPolicyOrder((uint)(100000 + i), "move", 48, 21, null)).ToArray()
+			});
+			Assert.That(line.Length - 1, Is.LessThanOrEqualTo(64 * 1024));
+			Assert.That(DuelPolicyProtocol.ParseAction(line, 1, 2), Has.Length.EqualTo(DuelPolicyProtocol.MaxOrders));
+		}
+
 		[Test]
 		public void RejectsTooManyOrders()
 		{

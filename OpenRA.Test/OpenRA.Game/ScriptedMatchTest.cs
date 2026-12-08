@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using NUnit.Framework;
 using OpenRA.Network;
@@ -47,6 +49,25 @@ namespace OpenRA.Test
 			Assert.That(exception.Message, Does.Contain(error));
 		}
 
+		[TestCase("Multi0:rush:atlantis", "Unknown faction")]
+		[TestCase("Multi0:rush:allies:extra", "Invalid bot slot")]
+		[TestCase("Multi0:rush:", "Unknown faction")]
+		public void RejectsInvalidBotFactions(string bots, string error)
+		{
+			var launch = new LaunchArguments(new Arguments($"Launch.Bots={bots}"));
+			var exception = Assert.Throws<ArgumentException>(() => ScriptedLobby.BuildOrders(launch, 0, ["Multi0"], ["rush"], ["allies", "soviet"]));
+			Assert.That(exception.Message, Does.Contain(error));
+		}
+
+		[Test]
+		public void BuildsBotOrdersWithOptionalFaction()
+		{
+			var launch = new LaunchArguments(new Arguments("Launch.Bots=Multi0:rush:soviet,Multi2:normal:allies"));
+			var orders = ScriptedLobby.BuildOrders(launch, 0, ["Multi0", "Multi2"], ["rush", "normal"], ["allies", "soviet", "england"]);
+			var slotOrders = orders.Where(o => o.TargetString.StartsWith("slot_bot", StringComparison.Ordinal)).Select(o => o.TargetString);
+			Assert.That(slotOrders, Is.EqualTo(new[] { "slot_bot Multi0 0 rush soviet", "slot_bot Multi2 0 normal allies" }));
+		}
+
 		[Test]
 		public void RestoresIndependentEpisodeLobby()
 		{
@@ -68,6 +89,101 @@ namespace OpenRA.Test
 			using var json = JsonDocument.Parse(result.Serialize());
 			Assert.That(json.RootElement.GetProperty("ticksPerSecond").GetDouble(), Is.EqualTo(25));
 			Assert.That(json.RootElement.GetProperty("players")[0].GetProperty("outcome").GetString(), Is.EqualTo("won"));
+		}
+
+		[Test]
+		public void SerializesEvaluationPlayerFields()
+		{
+			var player = new MatchPlayerResult("Multi2", "normal", "soviet", "lost")
+			{
+				EliminatedTick = 900,
+				AssetValue = 4500,
+				Produced = [new(124, "e1")]
+			};
+			var result = new MatchResult("map", 2, [player, new("Multi3", "rush", "soviet", "won")], "gameover", 50, 2, -5);
+			using var json = JsonDocument.Parse(result.Serialize());
+			var lost = json.RootElement.GetProperty("players")[0];
+			Assert.That(lost.GetProperty("eliminatedTick").GetInt32(), Is.EqualTo(900));
+			Assert.That(lost.GetProperty("assetValue").GetInt32(), Is.EqualTo(4500));
+			Assert.That(lost.GetProperty("produced")[0].GetProperty("tick").GetInt32(), Is.EqualTo(124));
+			Assert.That(lost.GetProperty("produced")[0].GetProperty("type").GetString(), Is.EqualTo("e1"));
+			Assert.That(lost.GetProperty("firstEnemyBuildingDamageTick").ValueKind, Is.EqualTo(JsonValueKind.Null));
+			var won = json.RootElement.GetProperty("players")[1];
+			Assert.That(won.GetProperty("eliminatedTick").ValueKind, Is.EqualTo(JsonValueKind.Null));
+			Assert.That(won.GetProperty("produced").GetArrayLength(), Is.Zero);
+		}
+
+		[Test]
+		public void SerializesProductionLog()
+		{
+			var player = new MatchPlayerResult("Multi2", "n-inf", "soviet", "lost")
+			{
+				Started = [new(10, "e1"), new(12, "e3")],
+				Cancelled = [new(20, "e3")],
+				Pending = ["harv"]
+			};
+			var result = new MatchResult("map", 2, [player, new("Multi3", "rush", "soviet", "won")], "gameover", 50, 2, -5);
+			using var json = JsonDocument.Parse(result.Serialize());
+			var lost = json.RootElement.GetProperty("players")[0];
+			Assert.That(lost.GetProperty("started")[1].GetProperty("tick").GetInt32(), Is.EqualTo(12));
+			Assert.That(lost.GetProperty("started")[1].GetProperty("type").GetString(), Is.EqualTo("e3"));
+			Assert.That(lost.GetProperty("cancelled")[0].GetProperty("type").GetString(), Is.EqualTo("e3"));
+			Assert.That(lost.GetProperty("pending")[0].GetString(), Is.EqualTo("harv"));
+			var won = json.RootElement.GetProperty("players")[1];
+			Assert.That(won.GetProperty("started").GetArrayLength(), Is.Zero);
+			Assert.That(won.GetProperty("cancelled").GetArrayLength(), Is.Zero);
+			Assert.That(won.GetProperty("pending").GetArrayLength(), Is.Zero);
+		}
+
+		[Test]
+		public void SerializesFogAuditOnlyWhenPresent()
+		{
+			var audited = new MatchPlayerResult("Multi0", "n-ground", "soviet", "won")
+			{
+				FogAudit = new MatchFogAudit(40, 7, 12, 1, [new(300, "AttackMove", "terrain", [10, 12], "fact")])
+			};
+			var result = new MatchResult("map", 2, [audited, new("Multi1", "h-squad", "soviet", "lost")], "gameover", 50, 2, -5);
+			using var json = JsonDocument.Parse(result.Serialize());
+			var audit = json.RootElement.GetProperty("players")[0].GetProperty("fogAudit");
+			Assert.That(audit.GetProperty("orders").GetInt32(), Is.EqualTo(40));
+			Assert.That(audit.GetProperty("actorTargets").GetInt32(), Is.EqualTo(7));
+			Assert.That(audit.GetProperty("terrainTargets").GetInt32(), Is.EqualTo(12));
+			Assert.That(audit.GetProperty("violations").GetInt32(), Is.EqualTo(1));
+			var sample = audit.GetProperty("samples")[0];
+			Assert.That(sample.GetProperty("tick").GetInt32(), Is.EqualTo(300));
+			Assert.That(sample.GetProperty("order").GetString(), Is.EqualTo("AttackMove"));
+			Assert.That(sample.GetProperty("kind").GetString(), Is.EqualTo("terrain"));
+			Assert.That(sample.GetProperty("cell")[1].GetInt32(), Is.EqualTo(12));
+			Assert.That(sample.GetProperty("actorType").GetString(), Is.EqualTo("fact"));
+			Assert.That(json.RootElement.GetProperty("players")[1].TryGetProperty("fogAudit", out _), Is.False);
+		}
+
+		[Test]
+		public void SerializesFogAuditCallsiteCounters()
+		{
+			var audited = new MatchPlayerResult("Multi0", "normal-fog", "soviet", "won")
+			{
+				FogAudit = new MatchFogAudit(40, 7, 12, 1, [])
+				{
+					HiddenActorTargets = 1,
+					Callsites = new Dictionary<string, MatchFogCallsite> { ["squad.enemy"] = new(5, 0) },
+				}
+			};
+			var result = new MatchResult("map", 2, [audited], "gameover", 50, 2, -5);
+			using var json = JsonDocument.Parse(result.Serialize());
+			var audit = json.RootElement.GetProperty("players")[0].GetProperty("fogAudit");
+			Assert.That(audit.GetProperty("hiddenActorTargets").GetInt32(), Is.EqualTo(1));
+			var callsite = audit.GetProperty("callsites").GetProperty("squad.enemy");
+			Assert.That(callsite.GetProperty("hiddenRemoved").GetInt32(), Is.EqualTo(5));
+			Assert.That(callsite.GetProperty("hiddenPassed").GetInt32(), Is.EqualTo(0));
+		}
+
+		[Test]
+		public void AcceptsDuelBotTypes()
+		{
+			var launch = new LaunchArguments(new Arguments("Launch.Bots=Multi0:n-ground,Multi1:n-inf:soviet"));
+			var orders = ScriptedLobby.BuildOrders(launch, 0, ["Multi0", "Multi1"], ["n-full", "n-ground", "n-inf"], ["allies", "soviet"]);
+			Assert.That(orders.Select(o => o.TargetString), Does.Contain("slot_bot Multi1 0 n-inf soviet"));
 		}
 	}
 }

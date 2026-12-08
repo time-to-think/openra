@@ -57,11 +57,15 @@ namespace OpenRA.Mods.Common.Traits
 			if (!playerResources.Info.ResourceValues.TryGetValue(resourceType, out var resourceValue))
 				return 0;
 
+			var trace = RefineryDiagnostics.Enabled(self.World);
+			var requested = count;
+			int? storageFree = null;
 			var value = Util.ApplyPercentageModifiers(count * resourceValue, resourceValueModifiers);
 
 			if (info.UseStorage)
 			{
 				var storageLimit = Math.Max(playerResources.ResourceCapacity - playerResources.Resources, 0);
+				storageFree = storageLimit;
 				if (!info.DiscardExcessResources)
 				{
 					// Reduce amount if needed until it will fit the available storage
@@ -75,6 +79,9 @@ namespace OpenRA.Mods.Common.Traits
 			}
 			else
 				value = playerResources.ChangeCash(value);
+
+			if (trace)
+				RefineryDiagnostics.Storage(self, requested, count, value, storageFree);
 
 			foreach (var notify in self.World.ActorsWithTrait<INotifyResourceAccepted>())
 			{

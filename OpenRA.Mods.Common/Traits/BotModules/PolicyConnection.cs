@@ -59,15 +59,18 @@ namespace OpenRA.Mods.Common.Traits
 			return parsed;
 		}
 
-		public static PolicyConnection Begin(string slot)
+		/// <summary>Opens or reuses the connection for key, reading the port from the first set variable.</summary>
+		public static PolicyConnection Begin(string key, params string[] portVariables)
 		{
-			if (!Connections.TryGetValue(slot, out var connection))
+			if (!Connections.TryGetValue(key, out var connection))
 			{
-				var port = ReadSetting($"OPENRA_POLICY_PORT_{slot}", 0, 65535);
+				var port = 0;
+				foreach (var variable in portVariables)
+					if (port == 0)
+						port = ReadSetting(variable, 0, 65535);
+
 				if (port == 0)
-					port = ReadSetting("OPENRA_POLICY_PORT", 0, 65535);
-				if (port == 0)
-					throw new InvalidDataException($"Set OPENRA_POLICY_PORT_{slot} or OPENRA_POLICY_PORT.");
+					throw new InvalidDataException($"Set {string.Join(" or ", portVariables)}.");
 
 				var timeout = ReadSetting("OPENRA_POLICY_TIMEOUT_MS", 5000);
 				connection = new PolicyConnection(timeout);
@@ -83,7 +86,7 @@ namespace OpenRA.Mods.Common.Traits
 					throw;
 				}
 
-				Connections.Add(slot, connection);
+				Connections.Add(key, connection);
 			}
 
 			connection.Episode++;

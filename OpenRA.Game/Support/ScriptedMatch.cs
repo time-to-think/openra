@@ -79,9 +79,7 @@ namespace OpenRA
 			if (Launch.ResultFile == null)
 				return;
 
-			var players = world?.Players.Where(p => p.Playable).Select(p => new MatchPlayerResult(
-				p.PlayerReference.Name, p.BotType, p.Faction.InternalName,
-				p.WinState == WinState.Undefined ? "undecided" : p.WinState.ToString().ToLowerInvariant())).ToArray();
+			var players = world?.Players.Where(p => p.Playable).Select(PlayerResult).ToArray();
 			var result = new MatchResult(Map, Seed ?? serverSeed ?? 0, players ?? [], Error == null ? reason : "error",
 				world?.WorldTick ?? 0, MatchTimer.Elapsed.TotalSeconds, world?.SyncHash() ?? 0, ServerWait.Elapsed.TotalSeconds)
 			{
@@ -92,6 +90,24 @@ namespace OpenRA
 				File.AppendAllText(Launch.ResultFile, result.Serialize() + Environment.NewLine);
 			else
 				File.WriteAllText(Launch.ResultFile, result.Serialize());
+		}
+
+		static MatchPlayerResult PlayerResult(Player p)
+		{
+			var stats = p.PlayerActor.TraitOrDefault<IScriptedMatchStatistics>();
+			return new MatchPlayerResult(p.PlayerReference.Name, p.BotType, p.Faction.InternalName,
+				p.WinState == WinState.Undefined ? "undecided" : p.WinState.ToString().ToLowerInvariant())
+			{
+				EliminatedTick = stats?.EliminatedTick,
+				AssetValue = stats?.AssetValue ?? 0,
+				Produced = stats?.Produced.ToArray() ?? [],
+				FirstEnemyBuildingDamageTick = stats?.FirstEnemyBuildingDamageTick,
+				Started = stats?.Started.ToArray() ?? [],
+				Cancelled = stats?.Cancelled.ToArray() ?? [],
+				Pending = stats?.Pending.ToArray() ?? [],
+				FogAudit = stats?.FogAudit,
+				TokenAudit = stats?.TokenAudit
+			};
 		}
 
 		public void Dispose()

@@ -189,6 +189,8 @@ namespace OpenRA.Mods.Common.Traits
 				{
 					var count = Math.Min(c.Value, Info.BaleUnloadAmount);
 					var accepted = acceptResources.AcceptResources(hostActor, c.Key, count);
+					if (RefineryDiagnostics.Enabled(self.World))
+						RefineryDiagnostics.Bale(self, hostActor, count, accepted);
 					if (accepted == 0)
 						continue;
 

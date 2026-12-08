@@ -189,6 +189,8 @@ namespace OpenRA.Mods.Common.Traits
 		// Actor, ActorCount.
 		public Dictionary<string, int> BuildingsBeingProduced = [];
 		public IBotBaseExpansion[] BaseExpansionModules;
+		internal BotVisibleTargetsOnly FogFilter;
+		internal BotKnownPlacement KnownPlacement;
 		public ResourceMapBotModule ResourceMapModule;
 
 		readonly World world;
@@ -236,6 +238,8 @@ namespace OpenRA.Mods.Common.Traits
 			pathFinder = self.World.WorldActor.TraitOrDefault<IPathFinder>();
 			positionsUpdatedModules = self.Owner.PlayerActor.TraitsImplementing<IBotPositionsUpdated>().ToArray();
 			BaseExpansionModules = self.Owner.PlayerActor.TraitsImplementing<IBotBaseExpansion>().ToArray();
+			FogFilter = self.TraitOrDefault<BotVisibleTargetsOnly>();
+			KnownPlacement = self.TraitOrDefault<BotKnownPlacement>();
 
 			var i = 0;
 
@@ -325,7 +329,7 @@ namespace OpenRA.Mods.Common.Traits
 							.Count(a => a.Owner == player && Info.RefineryTypes.Contains(a.Info.Name));
 
 					var suitable = -world.FindActorsInCircle(conyard.CenterPosition, WDist.FromCells(Info.MaxBaseRadius))
-							.Count(a => a.Owner.RelationshipWith(player) == PlayerRelationship.Enemy) - refs;
+							.Count(a => a.Owner.RelationshipWith(player) == PlayerRelationship.Enemy && BotFog.Allows(FogFilter, "basebuilder.refinery-enemies", a)) - refs;
 
 					if (suitable > best)
 					{
@@ -446,7 +450,8 @@ namespace OpenRA.Mods.Common.Traits
 
 			// Player-wide production
 			if (!productions.Any())
-				productions = producer.World.ActorsWithTrait<Production>().Where(x => x.Actor.Owner != producer.Owner).Select(x => x.Trait);
+				productions = producer.World.ActorsWithTrait<Production>().Where(x => x.Actor.Owner != producer.Owner &&
+					BotFog.Allows(FogFilter, "basebuilder.locomotor-producers", x.Actor, true)).Select(x => x.Trait);
 
 			var produces = productions.SelectMany(p => p.Info.Produces).ToHashSet();
 			var locomotors = Array.Empty<Locomotor>();

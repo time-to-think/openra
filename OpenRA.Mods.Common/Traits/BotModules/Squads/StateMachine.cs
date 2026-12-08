@@ -15,6 +15,8 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 	{
 		IState currentState;
 
+		internal IState GetCurrentState() => currentState;
+
 		public void Update(Squad squad)
 		{
 			currentState?.Tick(squad);

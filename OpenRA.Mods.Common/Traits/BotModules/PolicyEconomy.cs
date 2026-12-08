@@ -36,6 +36,25 @@ namespace OpenRA.Mods.Common.Traits
 				.ToArray();
 
 			var harvesterDeliveries = harvesters.Select(h => new { actor = h.ActorID, delivered = h.Harvester.DeliveredResources }).ToArray();
+			if (PolicyTokens.Enabled)
+			{
+				var power = player.PlayerActor.TraitOrDefault<PowerManager>();
+				var stats = player.PlayerActor.TraitOrDefault<PlayerStatistics>();
+				return new
+				{
+					cash = wallet?.Cash ?? 0,
+					resources = wallet?.Resources ?? 0,
+					earned = wallet?.Earned ?? 0,
+					spent = wallet?.Spent ?? 0,
+					resourceCells,
+					queues,
+					harvesterDeliveries,
+					supportPowers = PolicyCommands.SupportPowersView(player),
+					power = new { provided = power?.PowerProvided ?? 0, drained = power?.PowerDrained ?? 0 },
+					killsCost = stats?.KillsCost ?? 0,
+					deathsCost = stats?.DeathsCost ?? 0
+				};
+			}
 
 			return new
 			{
@@ -57,20 +76,35 @@ namespace OpenRA.Mods.Common.Traits
 			var footprint = building?.TraitInfoOrDefault<BuildingInfo>();
 			var canPlace = footprint != null && !building.HasTraitInfo<PlugInfo>() &&
 				player.PlayerActor.TraitOrDefault<PlaceBuilding>() != null && CanResolvePlacement(queue, building);
+			var buildable = queue.BuildableItems().Where(i => PolicyPlacement.CanAfford(queue, i, wallet))
+				.Select(i => i.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+			if (PolicyTokens.Enabled)
+			{
+				var bounds = World.Map.Bounds;
+				var placementMask = PolicyTokens.EncodeMask(bounds.Width, bounds.Height, (x, y) =>
+					canPlace && CanPlace(building, footprint, new MPos(bounds.Left + x, bounds.Top + y).ToCPos(World.Map)));
+				return new
+				{
+					actor = queue.Actor.ActorID,
+					type = queue.Info.Type,
+					buildable,
+					current = current?.Item,
+					ready,
+					queued = queue.AllQueued().Select(i => i.Item).ToArray(),
+					placementMask,
+					placementBuilding = canPlace ? building.Name : null,
+					progress = Progress(current)
+				};
+			}
+
 			var placementCells = canPlace ? World.Map.AllCells
 				.Where(c => CanPlace(building, footprint, c)).Select(CellView).ToArray() : [];
 
-			return new
-			{
-				actor = queue.Actor.ActorID,
-				type = queue.Info.Type,
-				buildable = queue.BuildableItems().Where(i => CanProduce(queue, i, wallet))
-					.Select(i => i.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray(),
-				current = current?.Item,
-				ready,
-				placementCells
-			};
+			return new { actor = queue.Actor.ActorID, type = queue.Info.Type, buildable, current = current?.Item, ready, placementCells };
 		}
+
+		static int Progress(ProductionItem item) =>
+			item == null || item.TotalTime <= 0 ? 0 : (item.TotalTime - item.RemainingTime) * 1000 / item.TotalTime;
 
 		public bool CanHarvest(Actor actor) =>
 			actor.Owner == player && actor.TraitOrDefault<Harvester>() is { IsTraitDisabled: false } &&
@@ -109,10 +143,19 @@ namespace OpenRA.Mods.Common.Traits
 
 			if (request.Action == "produce")
 			{
-				if (!queue.BuildableItems().Contains(item) || !CanProduce(queue, item, player.PlayerActor.TraitOrDefault<PlayerResources>()))
+				if (!PolicyPlacement.CanStartProduction(queue, item, player.PlayerActor.TraitOrDefault<PlayerResources>()))
 					return "cannot-produce";
 
 				order = Order.StartProduction(actor, item.Name, 1);
+				return null;
+			}
+
+			if (request.Action == "cancel")
+			{
+				if (!queue.AllQueued().Any(i => i.Item == item.Name))
+					return "cannot-cancel";
+
+				order = Order.CancelProduction(actor, item.Name, 1);
 				return null;
 			}
 
@@ -144,12 +187,18 @@ namespace OpenRA.Mods.Common.Traits
 				producer.Trait is { IsTraitDisabled: false, IsTraitPaused: false };
 		}
 
-		static bool CanProduce(ProductionQueue queue, ActorInfo item, PlayerResources wallet)
-		{
-			// An ordinary StartProduction order carries the item and actor but no queue type.
-			return wallet != null && queue.GetProductionCost(item) <= wallet.GetCashAndResources() && queue.RemainingProductionSlots(item) > 0 &&
-				!queue.Actor.TraitsImplementing<ProductionQueue>().Any(q => q != queue && q.BuildableItems().Contains(item));
-		}
+		/// <summary>Whether a native StartProduction order on the actor is in the policy's buildable list.</summary>
+		public bool ProductionLegal(Actor actor, ActorInfo item) =>
+			actor.Owner == player && actor.TraitsImplementing<ProductionQueue>()
+				.Any(q => IsActive(q) && PolicyPlacement.CanStartProduction(q, item, player.PlayerActor.TraitOrDefault<PlayerResources>()));
+
+		/// <summary>Whether a native PlaceBuilding order would be in the policy's placement list for its queue actor.</summary>
+		public bool PlacementLegal(Actor queueActor, ActorInfo building, CPos cell) =>
+			queueActor.Owner == player && building.TraitInfoOrDefault<BuildingInfo>() is BuildingInfo footprint &&
+			!building.HasTraitInfo<PlugInfo>() && player.PlayerActor.TraitOrDefault<PlaceBuilding>() != null &&
+			queueActor.TraitsImplementing<ProductionQueue>().Any(q => IsActive(q) && q.CurrentItem() is { Done: true } c &&
+				c.Item == building.Name && CanResolvePlacement(q, building)) &&
+			CanPlace(building, footprint, cell);
 
 		static bool CanResolvePlacement(ProductionQueue queue, ActorInfo building)
 		{
@@ -161,8 +210,10 @@ namespace OpenRA.Mods.Common.Traits
 
 		bool IsVisible(CPos cell) => World.Map.Contains(cell) && player.Shroud.IsVisible(cell);
 
-		bool CanPlace(ActorInfo building, BuildingInfo footprint, CPos cell) =>
-			IsVisible(cell) && footprint.Tiles(cell).All(IsVisible) &&
+		// Token policies see placements under the player's knowledge; otherwise every footprint cell must be visible.
+		bool CanPlace(ActorInfo building, BuildingInfo footprint, CPos cell) => PolicyTokens.Enabled
+			? PolicyPlacement.PlayerKnownCanPlace(player, building, footprint, cell)
+			: IsVisible(cell) && footprint.Tiles(cell).All(IsVisible) &&
 			World.CanPlaceBuilding(cell, building, footprint, null) && footprint.IsCloseEnoughToBase(World, player, building, cell);
 
 		static object CellView(CPos cell) => new { cell.X, cell.Y };

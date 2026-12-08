@@ -62,6 +62,7 @@ namespace OpenRA.Mods.Common.Traits
 		int idleUnitCount;
 		int currentQueueIndex = 0;
 		PlayerResources playerResources;
+		BotKnownPlacement knownPlacement;
 
 		int ticks;
 
@@ -77,6 +78,7 @@ namespace OpenRA.Mods.Common.Traits
 		{
 			requestPause = self.Owner.PlayerActor.TraitsImplementing<IBotRequestPauseUnitProduction>().ToArray();
 			playerResources = self.Owner.PlayerActor.Trait<PlayerResources>();
+			knownPlacement = self.TraitOrDefault<BotKnownPlacement>();
 		}
 
 		void IBotNotifyIdleBaseUnits.UpdatedIdleBaseUnits(List<Actor> idleUnits)
@@ -148,7 +150,7 @@ namespace OpenRA.Mods.Common.Traits
 
 			var unit = ChooseRandomUnitToBuild(queue);
 
-			if (unit == null)
+			if (unit == null || BotKnownPlacement.Enabled(knownPlacement)?.CanStartProduction(queue, unit) == false)
 				return;
 
 			bot.QueueOrder(Order.StartProduction(queue.Actor, unit.Name, 1));
@@ -173,7 +175,7 @@ namespace OpenRA.Mods.Common.Traits
 					break;
 			}
 
-			if (queue != null)
+			if (queue != null && BotKnownPlacement.Enabled(knownPlacement)?.CanStartProduction(queue, actorInfo) != false)
 			{
 				bot.QueueOrder(Order.StartProduction(queue.Actor, name, 1));
 				AIUtils.BotDebug("{0} decided to build {1} (external request)", queue.Actor.Owner, name);

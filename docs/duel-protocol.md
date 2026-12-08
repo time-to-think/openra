@@ -47,6 +47,42 @@ On `economy-invest`, Multi0 starts with a harvester, refinery, barracks, war fac
 
 Use `Launch.Map=economy-mirror` with `Launch.Bots=Multi0:external,Multi1:external` for head-to-head economy training. Each Soviet slot starts with 500 credits, a full-health power plant, refinery, barracks, war factory, and one harvester. The map reflects the bases and ore across the center line, with an equally long route from each harvester to the nearest ore and back to its refinery's south dock. Both slots can spend their starting cash on a second harvester or five rifle infantry. Production, harvesting, and short-game conquest run through the engine, with no scripted reinforcements or income. Start an external-policy listener per slot as in Duel Mirror. Choose `normal` for an AI-controlled slot, and use `Launch.MaxTicks` to cap an episode.
 
+## Economy League
+
+Each side starts with 4,000 credits and the same Soviet construction yard, power plant, barracks, refinery, and harvester. Infantry production is available immediately. The building queue can produce a war factory for 2,000 credits. Place the completed factory to unlock the vehicle queue. Harvesting, placement, build times, prerequisites, power, and short-game conquest use the engine's normal rules.
+
+Use a map directory name from the table as `Launch.Map` with `Launch.Bots=Multi0:external,Multi1:external`. Both slots share the map's locked visibility settings. The full-vision maps are fully explored with fog disabled. The fog maps require scouting and reveal only what the player's actors can see. Each pair shares the same terrain, ore, neutral obstacles, and bases. The maps mirror playable geometry across the center column. Native pathing and frame order can still produce side differences, so pair each comparison with a swap of policy assignments.
+
+| Split | Full vision | Fog and unexplored terrain | Playable area |
+| --- | --- | --- | --- |
+| Development | `economy-league-crossroads` | `economy-league-crossroads-fog` | 35 × 27 |
+| Development | `economy-league-basin` | `economy-league-basin-fog` | 37 × 29 |
+| Final evaluation | `economy-league-fork` | `economy-league-fork-fog` | 39 × 31 |
+| Final evaluation | `economy-league-ridge` | `economy-league-ridge-fog` | 41 × 29 |
+
+Reserve both Fork and Ridge layouts for final evaluation, including their full-vision variants. To record the engine's map UID, set `ENGINE_DIR` to the repository root and run `dotnet bin/OpenRA.Utility.dll ra --map-hash mods/ra/maps/<map-directory>`. The UID can also be supplied directly as `Launch.Map`.
+
+`economy-league-two-routes-fog` is a standalone 51 × 47 scouting map with the same Economy League start. A central forest separates the main approach near row 16 from the southern flank near row 34. At the center column, the clear approaches are separated by 13 forest cells, beyond the sight range of ground scouts. Both sides start with a harvester next to starter ore and have access to ore along both approaches. Terrain, ore, and starting movement-blocking footprints mirror across column 26. Structures keep their stock orientation, targeting offsets, and production exit selection. Defender deployments follow the players' orders during the match.
+
+## FFA League
+
+Free-for-all league maps are generated, not shipped. With `ENGINE_DIR` set to the repository root, run `dotnet bin/OpenRA.Utility.dll ra --generate-league-map SEED OUTPUT_DIR [--size=96] [--players=4] [--count=1]`. `--count=N` generates seeds `SEED` to `SEED+N-1` in one process. Each seed prints one JSON line: `{"seed":..,"tileset":"..","size":[96,96],"players":4,"valid":true,"reasons":[],"spawns":[[x,y],..],"directory":".."}`. A valid map is written as an unpacked directory `OUTPUT_DIR/ffa-<seed>` (`map.yaml`, `map.bin`, `map.png`, `map.ftl`), replacing any existing directory of that name; `directory` is null for invalid maps. The exit code is 0 for valid and invalid maps. The output is byte-identical for the same seed.
+
+- Generation uses the `classic` generator with `Seed`, `Players`, `Symmetry` set to `<players>Rotations`, a square map of `--size` cells, and every other option at its default. The tileset is `[TEMPERAT, SNOW, DESERT][SEED mod 3]`.
+- Spawns become `HomeLocation`s of `Multi0`..`Multi3` and the `mpspawn` actors are removed. Players are assigned clockwise around the map centre, starting from the top-left diagonal. Every player is Playable, Required, locked to the Soviet faction, and an enemy of all others.
+- Each player receives `fact`, `powr`, `barr`, `proc` (`FreeActor: False`) and one `harv`. Each building takes the first top-left cell, nearest to the spawn within 10 cells (ties by row, then column), whose footprint lies on its buildable terrain without resources or other actors. Buildings after the yard keep one free cell from other base footprints. Refinery candidates are ordered by distance to the nearest resource cell first. The harvester takes the nearest tracked-passable free cell below the refinery.
+- The `Rules:` overlay matches `economy-league-crossroads-fog`: 4,000 credits, pay-up-front queues, fog on, explored map off, short game, no crates, no time limit, no starting units, the external policy bot with economy, and the refinery footprint override.
+- A map is invalid when generation fails, a base cannot be placed, any pair of spawns lacks a 4-connected path of `tracked`-passable terrain that avoids blocking actor cells and other players' base buildings, or a spawn has no ore or gem cell within 15 cells (Euclidean). `reasons` lists `generation-failed:<message>`, `spawn-count:<n>`, `base-placement:<slot>`, `disconnected:<slot>-<slot>` or `no-resources:<slot>`.
+
+Scripted result files add evaluation-only fields to each player entry. They are never sent to policies.
+
+- `eliminatedTick`: world tick when the player lost, or null.
+- `assetValue`: cash plus stored resources plus the `Valued` cost of the player's live in-world actors at result time.
+- `produced`: `{"tick":..,"type":".."}` for each unit the player's production structures created, in order. Buildings placed from the building queue and free actors are not included.
+- `firstEnemyBuildingDamageTick`: first tick an actor of this player applied positive damage to an enemy building, or null.
+
+The fields come from the passive `ScriptedMatchStatistics` player trait. Players without it report null ticks, `assetValue` 0 and an empty `produced` list.
+
 ## Launching a duel
 
 Build OpenRA and install Red Alert assets in the support directory. Start your trainer on port 47001, then run the following from the repository root in PowerShell. Create the support directory first and choose unused output file names for a fresh run.
@@ -97,7 +133,7 @@ The snapshot is taken during the policy bot's trait tick, after actor activity t
 ```
 
 - `map` gives the playable bounds. Right and bottom are exclusive. Cells use the rectangular RA grid.
-- `actors` lists live actors with health and a position, ordered by actor ID. It includes all own actors and currently visible enemy actors. Enemies must pass the querying player's shroud and the actor's visibility rules. Each actor has `id`, ruleset actor `type`, `own`, world position `x`/`y`/`z`, `cellX`/`cellY`, `hp`, `maxHp`, `facing`, `idle`, `speed` and `weapons`. Facing is in 1/1024 of a full turn, speed is world units per tick, and a cell spans 1024 world units. Facing can be null for actors without facing. `idle` and `speed` are null for enemy actors and `speed` is null for own actors without ground movement.
+- `actors` lists live actors with health and a position, ordered by actor ID. It includes all own actors and currently visible enemy actors. Enemies must pass the querying player's shroud and the actor's visibility rules. Each actor has `id`, ruleset actor `type`, `own`, `owner` (the owning map player name such as `Multi2`), world position `x`/`y`/`z`, `cellX`/`cellY`, `hp`, `maxHp`, `facing`, `idle`, `speed` and `weapons`. Facing is in 1/1024 of a full turn, speed is world units per tick, and a cell spans 1024 world units. Facing can be null for actors without facing. `idle` and `speed` are null for enemy actors and `speed` is null for own actors without ground movement.
 - For an owned actor, `legalActions` lists command kinds supported by its active movement and attack traits. The engine validates the destination or target of each order separately. Enemy `legalActions` is null.
 - `terrain` is an additive v1 field available on own actors with ground movement. It is null for other actors and may be absent on older v1 engines. Its 25 integers describe the 5 by 5 area centered on `cellX`/`cellY`, with row-major offsets from (-2, -2) through (+2, +2). The offset (`dx`, `dy`) is at index `(dy + 2) * 5 + (dx + 2)`. The values are `0` for outside the playable map, `1` for unexplored or currently fogged cells, `2` for terrain blocked for this actor, and `3` for passable terrain. Terrain is evaluated on the ground layer using this actor's locomotor and ignores occupancy by other actors. An unknown cell may still accept a move order. For explored destinations the bridge checks only the destination's terrain passability. OpenRA then finds a path, which can go around intervening obstacles.
 - Each weapon reports its ruleset `name`, `range`, `minRange`, `reloadDelay`, `fireDelay`, `burst`, `burstRemaining`, `active`, configured bullet `projectileSpeeds`, and `damageWarheads`. Distances are in world units and delays are in ticks. Enemy range is the static configured value and enemy `fireDelay`, `burstRemaining` and `active` are null. Each damage warhead exposes base `damage`, armor percentages in `versus`, and `falloff` percentages at the listed world-distance `range` values for spread damage, or null falloff and range for other damage types. Damage is ruleset data before per-shot and target modifiers.
@@ -110,7 +146,7 @@ The snapshot is taken during the policy bot's trait tick, after actor activity t
 {"kind":"action","version":1,"episode":1,"tick":2,"orders":[{"actor":5,"action":"move","x":10,"y":12}]}
 ```
 
-The action header echoes the observation version, episode and tick. Send an empty `orders` array to leave all units on their current orders. A single action can contain up to 64 orders and 65,536 bytes before the terminating newline.
+The action header echoes the observation version, episode and tick. Send an empty `orders` array to leave all units on their current orders. A single action can contain up to 512 orders and 65,536 bytes before the terminating newline.
 
 | Action | Fields besides `actor` | Effect |
 | --- | --- | --- |
@@ -136,9 +172,20 @@ A map can enable the v1 economy extension with `EnableEconomy: true` on the exte
 | `produce` | `queue`, `item` | Queues one actor type on the named owned active queue. The bridge requires current prerequisites and the full production cost in the balance. The queue enforces its regular limits, payments, build time, and exit rules when the order resolves. |
 | `place` | `queue`, `item`, `x`, `y` | Orders placement of the named completed building at its visible top-left cell. Its entire footprint must be visible and current placement rules must allow it. The engine rechecks placement when processing the order. |
 
+| `cancel` | `queue`, `item` | Cancels one queued instance of the item on the named queue, as the native bot does. Unqueued items report `cannot-cancel`. |
+| `support` | `item`, `x`, `y` | Activates the player's support power whose key is `item` at the cell. `actor` is the player actor ID. Unknown or disabled keys report `invalid-item`; powers that are not ready report `cannot-support`. |
+| `power_down` | None | Toggles the building's `PowerDown` order, issued as the native bot issues it (no subject, the building as a grouped actor). Otherwise `cannot-power-down`. |
+| `sell` | None | Sells a sellable building. Otherwise `cannot-sell`. |
+| `dock` | None | Sends a harvester to its closest dock, chosen as the native harvester bot does when attacked. Otherwise `cannot-dock`. |
+| `rally` | `x`, `y` | Sets the building's rally point to an in-map cell. Otherwise `invalid-cell` or `cannot-rally`. |
+
+In token mode, owned actors list `power_down`, `sell`, `dock`, and `rally` in `legalActions` when they would be accepted, each queue adds `queued` (queued item names in order, each cancellable), and `economy` adds `supportPowers`, a list of `{ "key": "SovietSpyPlane", "ready": true }` for the player's enabled powers. Captured bot orders add `grouped` actor IDs for grouped orders such as `PowerDown`.
+
+Whenever an observation carries `botOrders`, it also carries `botSquads`, a label-only snapshot of the same player's native squad manager: `squads` lists each squad with units as `{ "id", "type", "state", "targetActor", "x", "y", "scoutX", "scoutY", "units" }`, and `basePool` lists the idle base units not yet assigned to a squad. `id` is stable for a squad within a game, `state` is the squad state class name, `x` and `y` give the target cell, `scoutX` and `scoutY` the last scouting cell, and fields without a value are `null`. Without enabled squad management both lists are empty. Reading it never changes bot behavior; it is intended only as training labels.
+
 Affordability and limits reflect the snapshot at the time of the decision. Production orders on different queue holders can compete for the same funds. Native order processing decides which orders can start, and payment timing follows the queue rules.
 
-The same one-order-per-actor rule applies to economy commands, including when multiple classic queues share their holder. Invalid queue selectors and unknown item names report `invalid-queue` and `invalid-item`. Unsupported harvesters or resource types, unavailable production orders, and buildings that are unavailable for placement report `cannot-harvest`, `cannot-produce`, or `cannot-place`. Invalid or invisible target cells report `invalid-cell`.
+Queue commands (`produce`, `place`, `cancel`, `support`) are exempt from the one-order-per-actor rule, so several of them may target the shared classic queue holder in one action; an exact repeat (same actor, action, queue, item and cell) is rejected as `duplicate-actor`. Invalid queue selectors and unknown item names report `invalid-queue` and `invalid-item`. Unsupported harvesters or resource types, unavailable production orders, and buildings that are unavailable for placement report `cannot-harvest`, `cannot-produce`, or `cannot-place`. Invalid or invisible target cells report `invalid-cell`.
 
 ## Episode end
 

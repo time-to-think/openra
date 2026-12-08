@@ -40,6 +40,9 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 		/// </summary>
 		internal Actor TargetActor;
 
+		// Label-only identifier for policy observations; never read by bot decisions.
+		internal readonly int Id;
+
 		public Squad(IBot bot, SquadManagerBotModule squadManager, SquadType type)
 			: this(bot, squadManager, type, default) { }
 
@@ -50,6 +53,7 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 			World = bot.Player.PlayerActor.World;
 			Random = World.LocalRandom;
 			Type = type;
+			Id = squadManager.NextSquadId++;
 			SetActorToTarget(target);
 			FuzzyStateMachine = new StateMachine();
 
@@ -121,7 +125,8 @@ namespace OpenRA.Mods.Common.Traits.BotModules.Squads
 
 		public bool IsTargetVisible =>
 			TargetActor != null &&
-			TargetActor.CanBeViewedByPlayer(Bot.Player);
+			TargetActor.CanBeViewedByPlayer(Bot.Player) &&
+			BotFog.Allows(SquadManager.FogFilter, "squad.target-visible", TargetActor, true);
 
 		public WPos CenterPosition()
 		{

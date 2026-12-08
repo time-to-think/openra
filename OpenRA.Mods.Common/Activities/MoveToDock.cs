@@ -90,6 +90,9 @@ namespace OpenRA.Mods.Common.Activities
 				}
 				else
 				{
+					if (RefineryDiagnostics.Enabled(self.World))
+						RefineryDiagnostics.Dock("no_dock_selected", self, null, null);
+
 					// No docks exist; check again after delay defined in dockClient.
 					QueueChild(new Wait(dockClient.Info.SearchForDockDelay));
 					return false;
@@ -117,6 +120,9 @@ namespace OpenRA.Mods.Common.Activities
 			{
 				foreach (var ndcm in notifyDockClientMoving)
 					ndcm.MovementCancelled(self);
+
+				if (RefineryDiagnostics.Enabled(self.World))
+					RefineryDiagnostics.Dock("reservation_rejected", self, dockHostActor, dockHost);
 
 				// The dock explicitly chosen by the user is currently occupied. Wait and check again.
 				QueueChild(new Wait(dockClient.Info.SearchForDockDelay));
