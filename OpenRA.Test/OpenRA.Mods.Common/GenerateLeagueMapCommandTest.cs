@@ -51,7 +51,9 @@ namespace OpenRA.Test
 			Assert.That(Trait(player, "ModularBot@DuelNormalGround").Value.NodeWithKey("Type").Value.Value, Is.EqualTo("n-ground"));
 			Assert.That(Trait(player, "ModularBot@DuelNormalInfantry").Value.NodeWithKey("Type").Value.Value, Is.EqualTo("n-inf"));
 			Assert.That(Trait(player, "GrantConditionOnBotOwner@duel-normal").Value.NodeWithKey("Condition").Value.Value, Is.EqualTo("enable-normal-ai"));
-			Assert.That(Trait(player, "GrantConditionOnBotOwner@duel-ground").Value.NodeWithKey("Bots").Value.Value, Is.EqualTo("n-ground, n-ground-fog, h-hybrid, h-base"));
+			Assert.That(
+				Trait(player, "GrantConditionOnBotOwner@duel-ground").Value.NodeWithKey("Bots").Value.Value,
+				Is.EqualTo("n-ground, n-ground-fog, h-hybrid, h-base"));
 			Assert.That(Trait(player, "GrantConditionOnBotOwner@duel-inf").Value.NodeWithKey("Bots").Value.Value, Is.EqualTo("n-inf"));
 
 			string[] airNaval = ["heli", "mh60", "mig", "yak", "ss", "msub", "dd", "ca", "pt"];

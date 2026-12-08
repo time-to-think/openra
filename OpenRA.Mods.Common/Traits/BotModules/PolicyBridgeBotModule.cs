@@ -58,7 +58,9 @@ namespace OpenRA.Mods.Common.Traits
 				.Where(g => g.Bots.Contains(player.BotType))
 				.ToDictionary(g => g.Condition, _ => 1);
 
-			if (!playerActor.TraitInfos<PolicyBridgeBotModuleInfo>().Any(m => m.RelayBotOrders && (m.RequiresCondition == null || m.RequiresCondition.Evaluate(granted))))
+			var relays = playerActor.TraitInfos<PolicyBridgeBotModuleInfo>()
+				.Any(m => m.RelayBotOrders && (m.RequiresCondition == null || m.RequiresCondition.Evaluate(granted)));
+			if (!relays)
 				return null;
 
 			return player.World.CreatePrivateLocalRandom(player.PlayerReference.Name);

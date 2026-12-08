@@ -24,8 +24,6 @@ namespace OpenRA.Mods.Common.Traits
 
 	public sealed class BotVisibleTargetsOnly : ConditionalTrait<BotVisibleTargetsOnlyInfo>
 	{
-		readonly Player player;
-
 		// Audit counters keyed by callsite id; allocated only when the fog audit is enabled.
 		readonly SortedDictionary<string, BotFogCallsiteCount> callsites =
 			Environment.GetEnvironmentVariable("OPENRA_FOG_AUDIT") == "1" ? new(StringComparer.Ordinal) : null;
@@ -33,10 +31,10 @@ namespace OpenRA.Mods.Common.Traits
 		public BotVisibleTargetsOnly(BotVisibleTargetsOnlyInfo info, Player player)
 			: base(info)
 		{
-			this.player = player;
+			Player = player;
 		}
 
-		public Player Player => player;
+		public Player Player { get; }
 
 		public IReadOnlyDictionary<string, BotFogCallsiteCount> Callsites => callsites;
 
@@ -55,7 +53,7 @@ namespace OpenRA.Mods.Common.Traits
 		}
 
 		/// <summary>True unless the filter is enabled and the enemy actor is neither visible nor remembered.</summary>
-		public bool Allows(Actor actor) => IsTraitDisabled || IsKnownEnemyTarget(player, actor);
+		public bool Allows(Actor actor) => IsTraitDisabled || IsKnownEnemyTarget(Player, actor);
 
 		public static bool IsKnownEnemyTarget(Player player, Actor actor)
 		{
