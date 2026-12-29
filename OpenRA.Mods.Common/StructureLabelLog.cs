@@ -45,6 +45,7 @@ namespace OpenRA.Mods.Common
 		public static void Tick(Actor playerActor)
 		{
 			var world = playerActor.World;
+			DamageAudit.Begin(world);
 			if (writeFailed || string.IsNullOrEmpty(LogPath) || world.WorldTick % Interval != 0
 				|| !playerActor.Owner.Playable || !Game.IsScriptedMatch(world))
 				return;
