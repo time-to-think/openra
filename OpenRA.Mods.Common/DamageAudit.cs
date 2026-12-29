@@ -24,8 +24,8 @@ namespace OpenRA.Mods.Common
 	{
 		static readonly string Labels = Environment.GetEnvironmentVariable("OPENRA_STRUCTURE_LABELS");
 		static readonly bool Enabled = !string.IsNullOrWhiteSpace(Labels) && Environment.GetEnvironmentVariable("OPENRA_DAMAGE_AUDIT") == "1";
-		static readonly ConditionalWeakTable<Damage, WeaponInfo> Weapons = new();
-		static readonly Dictionary<WeaponInfo, string> Names = new();
+		static readonly ConditionalWeakTable<Damage, WeaponInfo> Weapons = [];
+		static readonly Dictionary<WeaponInfo, string> Names = [];
 		static World current;
 		static StreamWriter writer;
 
