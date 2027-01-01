@@ -40,7 +40,16 @@ namespace OpenRA.Mods.Common.Traits
 		// Mirrors HarvesterBotModule.RespondToAttack.
 		public static Actor DockFor(Actor actor) =>
 			actor.TraitOrDefault<Harvester>() != null && actor.TraitOrDefault<DockClientManager>() is DockClientManager docks
-				? docks.ClosestDock(null, forceEnter: true, ignoreOccupancy: true)?.Actor : null;
+				? PolicyTokens.PathChoice(PolicyTokens.Blind,
+					docks.ClosestDock(null, forceEnter: true, ignoreOccupancy: true)?.Actor, () => NearestDock(actor, docks)) : null;
+
+		// Ignores passability, so that a route cut under fog does not change which actions are legal.
+		static Actor NearestDock(Actor actor, DockClientManager docks) =>
+			actor.World.ActorsWithTrait<IDockHost>().Select(host => host.Actor).Distinct()
+				.Where(host => docks.AvailableDockHosts(host, forceEnter: true, ignoreOccupancy: true).Any())
+				.OrderBy(host => (host.Location - actor.Location).LengthSquared)
+				.ThenBy(host => host.ActorID)
+				.FirstOrDefault();
 
 		public static Order PowerDown(Actor actor) => new(PowerDownOrder, null, false, groupedActors: [actor]);
 

@@ -5,6 +5,14 @@ from model_arena.__main__ import arguments
 
 
 class ProfileTest(unittest.TestCase):
+    def test_hidden_cells_are_filtered_only_for_blind_duels(self):
+        from model_arena.match import policy_environment
+        parent = {"OPENRA_POLICY_BLIND": "1"}
+        self.assertNotIn("OPENRA_POLICY_BLIND", policy_environment(parent, True))
+        self.assertEqual(policy_environment({}, True, blind=True)["OPENRA_POLICY_BLIND"], "1")
+        with self.assertRaises(ValueError):
+            policy_environment({}, False, blind=True)
+
     def test_tokens_are_scoped_to_the_match(self):
         from model_arena import match
         inherited = {"OpenRA_Policy_Tokens": "1", "OPENRA_POLICY_PORT_Multi0": "80", "PATH": "bin"}

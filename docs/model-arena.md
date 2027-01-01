@@ -12,9 +12,19 @@ python -m model_arena "player one.onnx" "player two.onnx" --profile tokenplay --
 
 One host runs both submissions locally. Pass the same file twice for a smoke test. Omit `--headless` for the spectator window. This does not start a network lobby or add a bot to normal skirmishes.
 
-Both participants must use the same Tokenplay contract. A generic ONNX export, the default arena graph and a training checkpoint are not interchangeable. The profile applies to both seats and opts the engine into token observations for this match only. The arena creates fresh controllers for the return leg and keeps the seed fixed. Keep both result lines with the model digests and seat assignments. Never accept Python scripts or training checkpoints as submissions.
+For registered arena maps both participants must use the same Tokenplay contract. A generic ONNX export, the default arena graph and a training checkpoint are not interchangeable. The profile applies to both seats and opts the engine into token observations for this match only. The arena creates fresh controllers for the return leg and keeps the seed fixed. Keep both result lines with the model digests and seat assignments. Never accept Python scripts or training checkpoints as submissions.
 
 The `ra-tokenplay-v1` profile uses 4 ticks per observation, a 28,800-tick cap and up to 512 orders per response. Both seats see the same public map spawn list, not the hidden enemy position. Use one self-contained ONNX file (IR 8, opset 17, at most 8 MiB). The loader checks the [fixed graph contract](../model_arena/tokenplay/contract.py), not just the input and output dimensions. Participants can submit different learned weights with the same topology, constants and parameter shapes. Preserve vocabulary order, `legacy` decoding and the supported coefficient metadata. A different exporter can change the graph and cause rejection. The more flexible ONNX topology rules below apply only to the default arena profile.
+
+### Four-start duels with separate submission contracts
+
+With a local development build, the host can stage a trusted four-start Soviet map from a directory and pin its engine UID. Never accept maps or scripts from model submitters. Use the same visibility settings for both seats. For example:
+
+```sh
+python -m model_arena rules.onnx neural.onnx --profile tokenplay --contracts rules neural --duel-dir "$MAP_DIR" --duel-uid "$MAP_UID" --headless --swap-sides --seed 1
+```
+
+The `rules` contract accepts only the [fixed rule template](../model_arena/tokenplay/rules_template.py) up to 1,000,000 bytes. The `neural` contract is the standard Tokenplay graph. There is no fallback between loaders. Without `--slots`, the host picks distinct starts independently of the game seed. Pass the two indices explicitly (e.g. `--slots 1 3`) for reproducibility. The return leg keeps the same pair and seed and exchanges the submissions. The other starts are empty. Both policies get all four public locations, not the occupied pair. The host masks actor IDs and uses [blind observations](duel-protocol.md); remeasure baselines under these conditions instead of comparing scores to ordinary arena matches.
 
 ## Build the engine and install assets
 
