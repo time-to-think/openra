@@ -211,8 +211,10 @@ namespace OpenRA.Mods.Common.Traits
 		bool IsVisible(CPos cell) => World.Map.Contains(cell) && player.Shroud.IsVisible(cell);
 
 		// Token policies see placements under the player's knowledge; otherwise every footprint cell must be visible.
+		// Resources and bridges change the terrain under fog, so blind token policies need visible cells as well.
 		bool CanPlace(ActorInfo building, BuildingInfo footprint, CPos cell) => PolicyTokens.Enabled
-			? PolicyPlacement.PlayerKnownCanPlace(player, building, footprint, cell)
+			? PolicyTokens.MayReadFootprint(PolicyTokens.Blind, footprint.Tiles(cell), IsVisible) &&
+			PolicyPlacement.PlayerKnownCanPlace(player, building, footprint, cell)
 			: IsVisible(cell) && footprint.Tiles(cell).All(IsVisible) &&
 			World.CanPlaceBuilding(cell, building, footprint, null) && footprint.IsCloseEnoughToBase(World, player, building, cell);
 

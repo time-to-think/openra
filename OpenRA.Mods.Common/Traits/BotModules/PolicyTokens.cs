@@ -29,6 +29,12 @@ namespace OpenRA.Mods.Common.Traits
 		public static bool Enabled => Environment.GetEnvironmentVariable("OPENRA_POLICY_TOKENS") == "1";
 
 		/// <summary>
+		/// Whether token policies may read live resources, terrain and passability in visible cells only.
+		/// Needs OPENRA_POLICY_BLIND=1 in addition to token observations.
+		/// </summary>
+		public static bool Blind => Enabled && Environment.GetEnvironmentVariable("OPENRA_POLICY_BLIND") == "1";
+
+		/// <summary>
 		/// The visibility definition shared by enemy tokens and the grid: the first currently visible occupied cell,
 		/// or the ground-projected cell of actors without occupied cells (aircraft) if both it and the actor position are visible.
 		/// </summary>
@@ -93,17 +99,36 @@ namespace OpenRA.Mods.Common.Traits
 			var locomotor = locomotors.FirstOrDefault(l => l.Info.Name == "tracked") ?? locomotors.FirstOrDefault();
 			var bounds = map.Bounds;
 
-			CPos Cell(int x, int y) => new MPos(bounds.Left + x, bounds.Top + y).ToCPos(map);
-			int[] Channel(Func<CPos, bool> predicate) =>
-				Bin(bounds.Width, bounds.Height, (x, y) => predicate(Cell(x, y)));
+			return Grid(bounds.Width, bounds.Height, (x, y) => new MPos(bounds.Left + x, bounds.Top + y).ToCPos(map), Blind,
+				shroud.IsExplored, shroud.IsVisible,
+				c => resources != null && resources.GetResource(c).Type != null,
+				c => locomotor != null && locomotor.MovementCostForCell(c) != PathGraph.MovementCostForUnreachableCell);
+		}
+
+		/// <summary>Bins the grid channels. In blind mode the live cell state is not even read outside visible cells.</summary>
+		public static GridView Grid(int width, int height, Func<int, int, CPos> cellAt, bool blind,
+			Func<CPos, bool> explored, Func<CPos, bool> visible, Func<CPos, bool> hasResource, Func<CPos, bool> passable)
+		{
+			int[] Channel(Func<CPos, bool> predicate) => Bin(width, height, (x, y) => predicate(cellAt(x, y)));
 
 			return new GridView(
-				BinCount(bounds.Width), BinCount(bounds.Height), CellsPerBin,
-				Channel(shroud.IsExplored),
-				Channel(shroud.IsVisible),
-				Channel(c => resources != null && shroud.IsExplored(c) && resources.GetResource(c).Type != null),
-				Channel(c => locomotor != null && locomotor.MovementCostForCell(c) != PathGraph.MovementCostForUnreachableCell));
+				BinCount(width), BinCount(height), CellsPerBin,
+				Channel(explored),
+				Channel(visible),
+				Channel(c => (blind ? visible(c) : explored(c)) && hasResource(c)),
+				Channel(c => (!blind || visible(c)) && passable(c)));
 		}
+
+		/// <summary>Whether a placement check may read the live terrain and blockers of every footprint cell.</summary>
+		public static bool MayReadFootprint(bool blind, IEnumerable<CPos> footprint, Func<CPos, bool> visible) =>
+			!blind || footprint.All(visible);
+
+		/// <summary>
+		/// A choice made by path finding, which reads hidden passability. In blind mode a missing path must not be reported,
+		/// so the choice falls back to one made without path finding.
+		/// </summary>
+		public static T PathChoice<T>(bool blind, T reachable, Func<T> withoutPath) where T : class =>
+			reachable ?? (blind ? withoutPath() : null);
 
 		public static int BinCount(int cells) => (cells + CellsPerBin - 1) / CellsPerBin;
 

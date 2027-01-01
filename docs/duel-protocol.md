@@ -105,7 +105,10 @@ To watch a match later, add `Launch.RecordReplay=<file>.orarep` to a single loca
 | `OPENRA_POLICY_PORT_Multi0`, `OPENRA_POLICY_PORT_Multi1` | Trainer port for that map slot | `OPENRA_POLICY_PORT` |
 | `OPENRA_POLICY_PORT` | Fallback trainer port | Required if no slot override |
 | `OPENRA_POLICY_INTERVAL` | World ticks between observations | `2` |
+| `OPENRA_POLICY_BLIND` | Set to `1` together with `OPENRA_POLICY_TOKENS=1` to restrict live resources, passability and placement footprints to current vision and avoid exposing hidden path changes through dock availability. | Off |
 | `OPENRA_POLICY_TIMEOUT_MS` | Wall-clock timeout in milliseconds for connecting, exchanging one action, or sending an end message | `5000` |
+
+In blind mode an empty passability bin can be outside current vision. Interpret it together with the visible cell count. The engine still uses real actor IDs on the wire; the four-start arena host remaps them before policy evaluation and restores them on outgoing orders. Apply the same mode to both seats.
 
 Messages are UTF-8 JSON objects terminated by a newline. The connection opens on the first world tick and observations are sent at positive multiples of the interval. A trainer replies to each observation with exactly one action message. OpenRA waits for the reply before advancing. Each connection numbers episodes starting at 1. Ticks and actor IDs are local to an episode. Each episode concludes with an `end` message, which requires no reply. An episode that finishes before the first scheduled observation can begin with `end`.
 

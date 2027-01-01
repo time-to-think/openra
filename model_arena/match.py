@@ -105,21 +105,25 @@ def check_result(result, frames, map_uid, seed, limits=STANDARD):
     return result
 
 
-def policy_environment(parent, tokens):
+def policy_environment(parent, tokens, *, blind=False):
     env = {key: value for key, value in parent.items()
            if not key.upper().startswith("OPENRA_POLICY_")}
     env.update(OPENRA_POLICY_INTERVAL=str((TOKENPLAY if tokens else STANDARD).interval), OPENRA_POLICY_TIMEOUT_MS="5000")
     if tokens:
         env["OPENRA_POLICY_TOKENS"] = "1"
+    if blind:
+        if not tokens:
+            raise ValueError("Blind duels require the token profile")
+        env["OPENRA_POLICY_BLIND"] = "1"
     return env
 
 
-async def play(engine, scratch, map_uid, seed, headless, controllers, *, tokens=False):
+async def play(engine, scratch, map_uid, seed, headless, controllers, *, tokens=False, blind=False):
     result_path = scratch / "result.json"
     log_path = scratch / "engine.log"
     result_path.unlink(missing_ok=True)
     limits = TOKENPLAY if tokens else STANDARD
-    env = policy_environment(os.environ, tokens)
+    env = policy_environment(os.environ, tokens, blind=blind)
     async with AsyncExitStack() as stack:
         peers = {}
         for slot in controllers:
