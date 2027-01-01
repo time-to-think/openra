@@ -5,19 +5,18 @@ from contextlib import AsyncExitStack, suppress
 import json
 import os
 
-from .engine import INTERVAL, TICK_CAP, engine_arguments
+from .engine import STANDARD, TOKENPLAY, engine_arguments
 
 
 MAX_FRAME_BYTES = 8 * 1024 * 1024
 MAX_ACTION_BYTES = 65536
 CONNECT_TIMEOUT = 60
 FRAME_TIMEOUT = 30
-MATCH_TIMEOUT = 20 * 60
 SHUTDOWN_TIMEOUT = 5
 OUTCOMES = {"won": "win", "lost": "loss", "undecided": "draw"}
 
 
-async def read_frame(reader, slot, last_tick):
+async def read_frame(reader, slot, last_tick, limits=STANDARD):
     line = await asyncio.wait_for(reader.readline(), FRAME_TIMEOUT)
     if not line.endswith(b"\n"):
         raise ValueError("policy connection closed before a complete frame")
@@ -25,25 +24,25 @@ async def read_frame(reader, slot, last_tick):
     if (not isinstance(frame, dict) or frame.get("slot") != slot
             or type(frame.get("version")) is not int or frame["version"] != 1
             or type(frame.get("episode")) is not int or frame["episode"] != 1
-            or type(frame.get("tick")) is not int or not last_tick <= frame["tick"] <= TICK_CAP
+            or type(frame.get("tick")) is not int or not last_tick <= frame["tick"] <= limits.ticks
             or frame.get("kind") not in ("observation", "end")):
         raise ValueError("invalid policy frame header")
-    if frame["kind"] == "observation" and (frame["tick"] != last_tick + INTERVAL):
+    if frame["kind"] == "observation" and (frame["tick"] != last_tick + limits.interval):
         raise ValueError("invalid observation cadence")
     return frame
 
 
-async def serve(slot, controller, peer):
+async def serve(slot, controller, peer, limits=STANDARD):
     try:
         reader, writer = await asyncio.wait_for(asyncio.shield(peer), CONNECT_TIMEOUT)
         last_tick = 0
         while True:
-            frame = await read_frame(reader, slot, last_tick)
+            frame = await read_frame(reader, slot, last_tick, limits)
             if frame["kind"] == "end":
                 return frame
             last_tick = frame["tick"]
             orders = controller.orders(frame)
-            if not isinstance(orders, list) or len(orders) > 64:
+            if not isinstance(orders, list) or len(orders) > limits.orders:
                 raise ValueError("invalid policy order count")
             packet = json.dumps({
                 "kind": "action", "version": 1, "episode": 1,
@@ -85,15 +84,15 @@ async def listen(stack):
     return port, peer
 
 
-def check_result(result, frames, map_uid, seed):
+def check_result(result, frames, map_uid, seed, limits=STANDARD):
     if result.get("error") or result.get("endReason") == "error":
         raise ValueError(f"OpenRA reported a match failure: {result.get('error', 'unknown error')}")
     if result.get("map") != map_uid or result.get("seed") != seed:
         raise ValueError("OpenRA result does not match the requested map and seed")
     reason = result.get("endReason")
     ticks = result.get("worldTicks")
-    if (type(ticks) is not int or not 0 <= ticks <= TICK_CAP
-            or reason not in ("gameover", "timeout") or (reason == "timeout" and ticks != TICK_CAP)):
+    if (type(ticks) is not int or not 0 <= ticks <= limits.ticks
+            or reason not in ("gameover", "timeout") or (reason == "timeout" and ticks != limits.ticks)):
         raise ValueError("OpenRA returned an invalid match end")
     players = result["players"]
     if len(players) != len(frames) or {player["slot"] for player in players} != frames.keys():
@@ -106,13 +105,21 @@ def check_result(result, frames, map_uid, seed):
     return result
 
 
-async def play(engine, scratch, map_uid, seed, headless, controllers):
+def policy_environment(parent, tokens):
+    env = {key: value for key, value in parent.items()
+           if not key.upper().startswith("OPENRA_POLICY_")}
+    env.update(OPENRA_POLICY_INTERVAL=str((TOKENPLAY if tokens else STANDARD).interval), OPENRA_POLICY_TIMEOUT_MS="5000")
+    if tokens:
+        env["OPENRA_POLICY_TOKENS"] = "1"
+    return env
+
+
+async def play(engine, scratch, map_uid, seed, headless, controllers, *, tokens=False):
     result_path = scratch / "result.json"
     log_path = scratch / "engine.log"
     result_path.unlink(missing_ok=True)
-    env = {key: value for key, value in os.environ.items()
-           if not key.upper().startswith("OPENRA_POLICY_")}
-    env.update(OPENRA_POLICY_INTERVAL=str(INTERVAL), OPENRA_POLICY_TIMEOUT_MS="5000")
+    limits = TOKENPLAY if tokens else STANDARD
+    env = policy_environment(os.environ, tokens)
     async with AsyncExitStack() as stack:
         peers = {}
         for slot in controllers:
@@ -120,16 +127,16 @@ async def play(engine, scratch, map_uid, seed, headless, controllers):
             env[f"OPENRA_POLICY_PORT_{slot}"] = str(port)
         with log_path.open("wb") as log:
             process = await asyncio.create_subprocess_exec(
-                *engine_arguments(engine, scratch, result_path, map_uid, seed, headless, slots=controllers),
+                *engine_arguments(engine, scratch, result_path, map_uid, seed, headless, slots=controllers, limits=limits),
                 cwd=engine, env=env, stdout=log, stderr=asyncio.subprocess.STDOUT,
             )
-        workers = {slot: asyncio.create_task(serve(slot, controllers[slot], peers[slot])) for slot in controllers}
+        workers = {slot: asyncio.create_task(serve(slot, controllers[slot], peers[slot], limits)) for slot in controllers}
         exited = asyncio.create_task(process.wait())
         tasks = [exited, *workers.values()]
         try:
             pending = set(tasks)
             loop = asyncio.get_running_loop()
-            deadline = loop.time() + MATCH_TIMEOUT
+            deadline = loop.time() + limits.timeout_seconds
             while exited in pending:
                 done, pending = await asyncio.wait(
                     pending, timeout=deadline - loop.time(), return_when=asyncio.FIRST_COMPLETED)
@@ -150,7 +157,7 @@ async def play(engine, scratch, map_uid, seed, headless, controllers):
             except asyncio.TimeoutError as exc:
                 raise ValueError("OpenRA exited without all policy end frames") from exc
             frames = {slot: worker.result() for slot, worker in workers.items()}
-            return check_result(result, frames, map_uid, seed)
+            return check_result(result, frames, map_uid, seed, limits)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             with log_path.open("rb") as log:
                 log.seek(max(0, log_path.stat().st_size - 4096))
