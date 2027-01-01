@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+from typing import NamedTuple
 
 
 FOUR_CORNERS = "economy-league-four-corners-fog"
@@ -23,6 +24,26 @@ CONTENT_REFERENCE = "^SupportDir|Content/ra/"
 SLOTS = ("Multi0", "Multi1")
 INTERVAL = 16
 TICK_CAP = 9600
+
+
+class Limits(NamedTuple):
+    interval: int
+    ticks: int
+    orders: int
+    timeout_seconds: int
+
+
+STANDARD = Limits(INTERVAL, TICK_CAP, 64, 20 * 60)
+TOKENPLAY = Limits(4, 28800, 512, 60 * 60)
+
+
+def public_spawns(engine, map_name):
+    from .tokenplay.spawns import map_spawns
+
+    if map_name not in MAPS:
+        raise ValueError("Expected a registered arena map")
+    path = engine / "mods" / "ra" / "maps" / map_name / "map.yaml"
+    return map_spawns(path.read_text(encoding="utf-8-sig"))
 
 
 def resolve_map(value):
@@ -102,13 +123,13 @@ def stage_content(engine, explicit, scratch):
     )
 
 
-def engine_arguments(engine, scratch, result_path, map_uid, seed, headless, slots=SLOTS):
+def engine_arguments(engine, scratch, result_path, map_uid, seed, headless, slots=SLOTS, limits=STANDARD):
     bots = ",".join(f"{slot}:external" for slot in slots)
     args = [
         "dotnet", str(engine / "bin" / "OpenRA.dll"), "Game.Mod=ra",
         f"Engine.EngineDir={engine}", f"Engine.SupportDir={scratch}", f"Launch.Map={map_uid}",
         f"Launch.Bots={bots}", "Launch.Spectate=true",
-        f"Launch.Seed={seed}", f"Launch.MaxTicks={TICK_CAP}", f"Launch.ResultFile={result_path}",
+        f"Launch.Seed={seed}", f"Launch.MaxTicks={limits.ticks}", f"Launch.ResultFile={result_path}",
         "Sound.Mute=true", "Game.FetchNews=false",
     ]
     if headless:

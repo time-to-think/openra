@@ -2,6 +2,20 @@
 
 Run two pretrained models in a local Red Alert match from this OpenRA checkout. You need two submitted models, a native engine build, and the Red Alert assets installed through OpenRA. Legacy `.oramdl` matches need only Python 3.10 or newer and its standard library. Matches involving an `.onnx` file also need the optional ONNX dependencies.
 
+## Tokenplay matches
+
+After building the engine, installing the Red Alert assets and installing `model_arena/requirements-onnx.txt`, run from this checkout:
+
+```sh
+python -m model_arena "player one.onnx" "player two.onnx" --profile tokenplay --headless --swap-sides --seed 1
+```
+
+One host runs both submissions locally. Pass the same file twice for a smoke test. Omit `--headless` for the spectator window. This does not start a network lobby or add a bot to normal skirmishes.
+
+Both participants must use the same Tokenplay contract. A generic ONNX export, the default arena graph and a training checkpoint are not interchangeable. The profile applies to both seats and opts the engine into token observations for this match only. The arena creates fresh controllers for the return leg and keeps the seed fixed. Keep both result lines with the model digests and seat assignments. Never accept Python scripts or training checkpoints as submissions.
+
+The `ra-tokenplay-v1` profile uses 4 ticks per observation, a 28,800-tick cap and up to 512 orders per response. Both seats see the same public map spawn list, not the hidden enemy position. Use one self-contained ONNX file (IR 8, opset 17, at most 8 MiB). The loader checks the [fixed graph contract](../model_arena/tokenplay/contract.py), not just the input and output dimensions. Participants can submit different learned weights with the same topology, constants and parameter shapes. Preserve vocabulary order, `legacy` decoding and the supported coefficient metadata. A different exporter can change the graph and cause rejection. The more flexible ONNX topology rules below apply only to the default arena profile.
+
 ## Build the engine and install assets
 
 On Windows, build from the repository root with the .NET SDK from [INSTALL.md](../INSTALL.md). In PowerShell:
