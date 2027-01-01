@@ -524,7 +524,7 @@ namespace OpenRA
 			Renderer.InitializeFonts(ModData);
 
 			using (new PerfTimer("LoadMaps"))
-				ModData.MapCache.LoadMaps(ModData);
+				ModData.MapCache.LoadMaps(ModData, FastHeadlessMap(args, Settings.Game.Platform, Environment.GetEnvironmentVariable("OPENRA_FAST_HEADLESS")));
 
 			Cursor?.Dispose();
 			Cursor = new CursorManager(ModData);

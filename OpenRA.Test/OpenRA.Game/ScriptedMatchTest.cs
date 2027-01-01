@@ -27,6 +27,33 @@ namespace OpenRA.Test
 			Assert.Throws<ArgumentOutOfRangeException>(() => Game.SetScriptedSpectatorSpeed(null, 0));
 		}
 
+		[TestCase("Null", "1", "Launch.MaxTicks=100", "arena")]
+		[TestCase("Null", null, "Launch.MaxTicks=100", null)]
+		[TestCase("Null", "0", "Launch.MaxTicks=100", null)]
+		[TestCase("Default", "1", "Launch.MaxTicks=100", null)]
+		[TestCase("Null", "1", "Launch.Connect=localhost:1234", null)]
+		[TestCase("Null", "1", "Launch.URI=openra://localhost:1234", null)]
+		[TestCase("Null", "1", "Launch.Replay=test.orarep", null)]
+		public void FastMapRequiresOptedInLocalHeadlessLaunch(string platform, string flag, string option, string expected)
+		{
+			var method = typeof(Game).GetMethod("FastHeadlessMap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+			Assert.That(method, Is.Not.Null);
+			Assert.That(method.Invoke(null, [new Arguments("Launch.Map=arena", option), platform, flag]), Is.EqualTo(expected));
+			Assert.That(method.Invoke(null, [new Arguments(option), platform, flag]), Is.Null);
+		}
+
+		[TestCase("arena", "maps/arena", "abc", true)]
+		[TestCase("abc", "maps/arena", "abc", true)]
+		[TestCase("Arena", "maps/arena", "abc", false)]
+		[TestCase("arena", "maps/arena.oramap", "abc", false)]
+		[TestCase("ab", "maps/arena", "abc", false)]
+		public void LaunchMapMatchesOnlyExactFilenameOrUid(string target, string path, string uid, bool expected)
+		{
+			var method = typeof(MapCache).GetMethod("MatchesLaunchMap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+			Assert.That(method, Is.Not.Null);
+			Assert.That(method.Invoke(null, [target, path, uid]), Is.EqualTo(expected));
+		}
+
 		[Test]
 		public void ParsesMatchOptions()
 		{

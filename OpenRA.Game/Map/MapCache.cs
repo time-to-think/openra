@@ -81,8 +81,16 @@ namespace OpenRA
 				tracker.UpdateMaps(this);
 		}
 
-		public void LoadMaps(ModData modData)
+		public void LoadMaps(ModData modData) => LoadMaps(modData, null);
+
+		internal static bool MatchesLaunchMap(string target, string path, string uid) =>
+			uid == target || Path.GetFileName(path) == target;
+
+		internal void LoadMaps(ModData modData, string launchMap)
 		{
+			if (launchMap != null)
+				LoadPreviewImages = false;
+
 			// Utility mod that does not support maps
 			if (manifest.MapFolders.Count == 0)
 				return;
@@ -128,7 +136,7 @@ namespace OpenRA
 			var modDataRules = modData.GetRulesYaml();
 			foreach (var kv in MapLocations)
 				foreach (var map in kv.Key.Contents)
-					LoadMapInternal(map, kv.Key, kv.Value, null, gridType, modDataRules);
+					LoadMapInternal(map, kv.Key, kv.Value, null, gridType, modDataRules, launchMap);
 
 			// We only want to track maps in runtime, not at loadtime
 			LastModifiedMap = null;
@@ -140,7 +148,7 @@ namespace OpenRA
 		}
 
 		void LoadMapInternal(string map, IReadOnlyPackage package, MapClassification classification, string oldMap,
-			MapGridType? gridType = null, MiniYamlNode[][] modDataRules = null)
+			MapGridType? gridType = null, MiniYamlNode[][] modDataRules = null, string launchMap = null)
 		{
 			IReadOnlyPackage mapPackage = null;
 			try
@@ -151,6 +159,14 @@ namespace OpenRA
 					if (mapPackage != null)
 					{
 						var uid = Map.ComputeUID(mapPackage);
+
+						// Later packages with the same UID replace the cached path, even if their filename differs.
+						if (launchMap != null && !MatchesLaunchMap(launchMap, mapPackage.Name, uid) && !previews.ContainsKey(uid))
+						{
+							mapPackage.Dispose();
+							return;
+						}
+
 						previews[uid].UpdateFromMapWithoutOwningPackage(mapPackage, package, classification, gridType, modDataRules);
 						mapPackage.Dispose();
 

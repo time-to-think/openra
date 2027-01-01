@@ -161,6 +161,7 @@ namespace OpenRA.Mods.Common.Traits
 			if (IsDead)
 				return;
 
+			var original = damage;
 			var oldState = DamageState;
 
 			// Apply any damage modifiers
@@ -186,7 +187,9 @@ namespace OpenRA.Mods.Common.Traits
 				damage = new Damage((int)appliedDamage, damage.DamageTypes);
 			}
 
+			var previousHP = HP;
 			HP = (HP - damage.Value).Clamp(0, MaxHP);
+			DamageAudit.Record(self, attacker, original, previousHP - HP, HP == 0);
 
 			var ai = new AttackInfo
 			{

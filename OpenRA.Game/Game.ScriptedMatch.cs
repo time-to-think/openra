@@ -10,7 +10,6 @@
 #endregion
 
 using System;
-using System.IO;
 using System.Linq;
 using OpenRA.Network;
 using OpenRA.Widgets;
@@ -54,9 +53,19 @@ namespace OpenRA
 				scriptedMatch.Error ??= error ?? "The scripted match failed.";
 		}
 
+		static string FastHeadlessMap(Arguments args, string platform, string flag)
+		{
+			if (platform != "Null" || flag != "1")
+				return null;
+
+			var launch = new LaunchArguments(args);
+			return !string.IsNullOrEmpty(launch.Map) && string.IsNullOrEmpty(launch.Connect)
+				&& string.IsNullOrEmpty(launch.URI) && string.IsNullOrEmpty(launch.Replay) ? launch.Map : null;
+		}
+
 		public static void LoadMap(string launchMap, LaunchArguments launch = null)
 		{
-			var map = ModData.MapCache.SingleOrDefault(m => m.Uid == launchMap || Path.GetFileName(m.Path) == launchMap);
+			var map = ModData.MapCache.SingleOrDefault(m => MapCache.MatchesLaunchMap(launchMap, m.Path, m.Uid));
 			if (map == null)
 				throw new ArgumentException($"Could not find map '{launchMap}'.");
 
