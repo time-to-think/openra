@@ -1,4 +1,5 @@
 ## ingame-observer.yaml
+button-replay-restart-tooltip = Restart replay
 label-scripted-observer-army = Army
 label-scripted-observer-harvesters = Harvesters
 label-scripted-observer-buildings = Buildings

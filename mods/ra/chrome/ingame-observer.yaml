@@ -219,6 +219,48 @@ Container@OBSERVER_WIDGETS:
 					VisualHeight: 0
 					Text: button-replay-maximum.label
 					Font: TinyBold
+				Image@REPLAY_PROGRESS:
+					Logic: ReplayProgressLogic
+					Y: PARENT_HEIGHT
+					Width: PARENT_WIDTH
+					Height: 40
+					ImageCollection: sidebar-observer
+					ImageName: replay-bottom
+					ClickThrough: false
+					Children:
+						Button@REPLAY_RESTART:
+							X: 9
+							Y: 5
+							Width: 28
+							Height: 28
+							Background: sidebar-button-observer
+							TooltipText: button-replay-restart-tooltip
+							TooltipContainer: TOOLTIP_CONTAINER
+							VisualHeight: 0
+							Children:
+								Image@IMAGE_RESTART:
+									X: 6
+									Y: 6
+									ImageCollection: music
+									ImageName: prev
+						Background@REPLAY_TIME_BG:
+							X: 43
+							Y: 3
+							Width: 186
+							Height: 18
+							Background: sidebar-button-observer
+							Children:
+								Label@REPLAY_TIME:
+									Y: 0 - 1
+									Width: PARENT_WIDTH
+									Height: PARENT_HEIGHT
+									Align: Center
+									Font: TinyBold
+						ProgressBar@REPLAY_PROGRESS_BAR:
+							X: 43
+							Y: 23
+							Width: 186
+							Height: 10
 		Container@INGAME_OBSERVERSTATS_BG:
 			Logic: ObserverStatsLogic
 				StatisticsNoneKey: StatisticsNone

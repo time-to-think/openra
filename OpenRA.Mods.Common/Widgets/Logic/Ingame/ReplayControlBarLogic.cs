@@ -32,6 +32,9 @@ namespace OpenRA.Mods.Common.Widgets.Logic
 		[ObjectCreator.UseCtor]
 		public ReplayControlBarLogic(Widget widget, World world, OrderManager orderManager, WorldRenderer worldRenderer)
 		{
+			ReplayRestartControl.Bind(widget.GetOrNull<ButtonWidget>("REPLAY_RESTART"), world.IsReplay,
+				Game.RunAfterTick, () => Game.RestartReplay(world));
+
 			if (Game.HasScriptedSpectatorControls(world) || (world.IsReplay && Game.ModData.Manifest.Id == "ra"))
 			{
 				ObserverPlaybackControls.Bind(widget, world, orderManager, worldRenderer);

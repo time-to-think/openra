@@ -306,6 +306,39 @@ namespace OpenRA
 				CreateAndStartLocalServer(lobbyInfo.GlobalSettings.Map, orders);
 		}
 
+		/// <summary>
+		/// Plays the current replay again from its first frame. Must not be called while ticking the world or handling widget input.
+		/// </summary>
+		/// <returns>False, leaving the current game untouched, if the world is not the current replay or its file cannot be loaded.</returns>
+		public static bool RestartReplay(World world)
+		{
+			if (world == null || !IsCurrentWorld(world) || OrderManager.Connection is not ReplayConnection current)
+				return false;
+
+			// Parse the file before leaving the current playback in case it has been moved or damaged.
+			ReplayConnection replay;
+			try
+			{
+				replay = new ReplayConnection(current.Filename);
+			}
+			catch (Exception e)
+			{
+				Log.Write("debug", $"Failed to restart replay: {e}");
+				return false;
+			}
+
+			if (!replay.IsValid)
+				return false;
+
+			// The old world keeps ticking until the new one has loaded. Pause it so that it cannot reach its game over handlers.
+			world.ReplayTimestep = 0;
+
+			Disconnect();
+			Ui.ResetAll();
+			JoinInner(new OrderManager(replay));
+			return true;
+		}
+
 		public static void CreateAndStartLocalServer(string mapUID, IEnumerable<Order> setupOrders, int? seed = null)
 		{
 			StartLocalLobby(mapUID, setupOrders, seed);
