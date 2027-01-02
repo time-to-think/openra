@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using OpenRA.FileFormats;
 
 namespace OpenRA.Network
@@ -30,6 +31,9 @@ namespace OpenRA.Network
 
 		public readonly int TickCount;
 		public readonly int FinalGameTick;
+
+		/// <summary>Replay length in world ticks, derived from the recorded orders if the game was not finished.</summary>
+		public readonly int TotalGameTicks;
 		public readonly bool IsValid;
 		public readonly Session LobbyInfo;
 		public readonly string Filename;
@@ -90,6 +94,62 @@ namespace OpenRA.Network
 			var gameSpeeds = Game.ModData.GetOrCreate<GameSpeeds>();
 			var gameSpeedName = LobbyInfo.GlobalSettings.OptionOrDefault("gamespeed", gameSpeeds.DefaultSpeed);
 			orderLatency = gameSpeeds.Speeds[gameSpeedName].OrderLatency;
+
+			TotalGameTicks = FinalGameTick > 0 ? FinalGameTick :
+				CountSimulationTicks(chunks.SelectMany(c => c.Packets), LobbyInfo.GlobalSettings.NetFrameInterval);
+		}
+
+		/// <summary>Counts the world ticks that can be simulated from recorded packets, excluding paused frames.</summary>
+		public static int CountSimulationTicks(IEnumerable<(int ClientId, byte[] Packet)> packets, int netFrameInterval)
+		{
+			var lastFrames = new Dictionary<int, int>();
+			var pauseChanges = new SortedDictionary<int, bool>();
+			var lastFrame = 0;
+			foreach (var p in packets)
+			{
+				if (OrderIO.TryParseDisconnect(p, out var disconnect))
+				{
+					lastFrames.Remove(disconnect.ClientId);
+					continue;
+				}
+
+				if (!OrderIO.TryParseOrderPacket(p.Packet, out var data) || data.Frame == 0)
+					continue;
+
+				lastFrames[p.ClientId] = data.Frame;
+				lastFrame = Math.Max(lastFrame, data.Frame);
+				foreach (var o in data.Orders.GetOrders(null))
+					if (o.OrderString == "PauseGame")
+						pauseChanges[data.Frame] = o.TargetString == "Pause";
+			}
+
+			// The simulation stalls once any connected client runs out of orders.
+			if (lastFrames.Count > 0)
+				lastFrame = lastFrames.Values.Min();
+
+			var activeFrames = 0;
+			var activeSince = 1;
+			var paused = false;
+			foreach (var (frame, pause) in pauseChanges)
+			{
+				if (frame > lastFrame)
+					break;
+
+				if (pause == paused)
+					continue;
+
+				if (pause)
+					activeFrames += frame - activeSince;
+				else
+					activeSince = frame;
+
+				paused = pause;
+			}
+
+			if (!paused)
+				activeFrames += lastFrame - activeSince + 1;
+
+			return activeFrames * netFrameInterval;
 		}
 
 		void IConnection.StartGame() { }

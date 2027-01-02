@@ -1,4 +1,5 @@
 ## ingame-observer.yaml
+button-replay-restart-tooltip = 처음부터 다시 재생
 label-scripted-observer-army = 병력
 label-scripted-observer-harvesters = 채굴기
 label-scripted-observer-buildings = 건물
